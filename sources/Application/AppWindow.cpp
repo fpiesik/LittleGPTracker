@@ -219,7 +219,9 @@ bool AppWindow::SupportsPixelRects() {
 }
 
 void AppWindow::AddPixelRect(const GUIRect &rect, ColorDefinition color) {
-    const GUIColor &pixelColor = color == CD_PLAY      ? playColor_
+    const GUIColor &pixelColor = color == CD_NORMAL    ? normalColor_
+                                 : color == CD_BORDER  ? borderColor_
+                                 : color == CD_PLAY    ? playColor_
                                  : color == CD_HILITE2 ? highlight2Color_
                                                        : highlightColor_;
     pixelRects_.push_back(PixelRect(rect, pixelColor));

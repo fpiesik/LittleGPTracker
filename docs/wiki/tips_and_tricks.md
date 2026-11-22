@@ -121,13 +121,11 @@ Here's a nice example, courtesy of jonbro, chopping drums he had recorded previo
 [Jonbro - the thing is the thing](https://battleofthebits.com/arena/Entry/the+thing+is+the+thing/1479/)
 
 ### Slices (sample chopping)
-Set the **slices** parameter in the instrument to divide a sample into equal parts,
-mapped chromatically from C0 upward. The **loop mode** parameter then applies
-independently within each slice — set it to "loop" or "ping pong" to get looped
-slices, great for amen breaks and timed loops. Set to Oscillator for very grainy rhythmic noises
-
-You can assign up to 256 individual slices. Of course, you are not limited to drum
-loops — just chop anything away!
+In the Sample Editor, set **Slice to:** and tap A to divide the sample evenly.
+Use **Mark** and **Pos** to line up the markers with transients on the waveform.
+Slices map chromatically from C0 upward. The instrument's **loop mode** applies
+within each slice. Try "loop" or "ping pong" for drum breaks, or Oscillator for
+short, grainy sounds.
 
 ### Granular timestretching with LPOF
 

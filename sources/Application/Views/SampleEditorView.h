@@ -5,6 +5,8 @@
 #include "SampleEditorAction.h"
 #include <string>
 
+class SampleInstrument;
+
 class SampleEditorView : public View {
   public:
     SampleEditorView(GUIWindow &window, ViewData *data);
@@ -23,6 +25,29 @@ class SampleEditorView : public View {
     void stopPreview();
     void preview();
     void text(int x, int y, const char *s, bool selected = false);
+    SampleInstrument &instrument();
+    void applySliceEnds(std::vector<int> &ends);
+    void addSliceMarker();
+    void selectMarker(int marker);
+    void remapSliceEnds(bool crop);
+
+    enum Field {
+        SAMPLE_START,
+        SAMPLE_END,
+        BEAT_START,
+        BEAT_END,
+        SLICE_TO,
+        ADD_MARKER,
+        SELECT_MARKER,
+        MOVE_MARKER,
+        PROCESS,
+        UNDO,
+        NAME,
+        SAVE_AS,
+        OVERWRITE,
+        EXIT,
+        FIELD_COUNT
+    };
 
     struct WaveformColumn {
         int low, high;
@@ -30,10 +55,15 @@ class SampleEditorView : public View {
     std::vector<WaveformColumn> waveform_;
     SampleEditorAction action_;
     SampleEditBuffer buffer_, undoBuffer_;
-    int undoFirst_, undoLast_;
-    bool undoAvailable_, undoDirty_, undoZoom_;
+    std::vector<int> sliceEnds_, undoSliceEnds_;
+    enum { MANUAL_RANGE = -2, FULL_SAMPLE = -1 };
+    int sliceCount_, marker_, markerDigit_;
+    int undoFirst_, undoLast_, undoMarker_;
+    enum Zoom { ZOOM_FULL, ZOOM_SELECTION, ZOOM_FRAME };
+    Zoom zoom_, undoZoom_;
+    bool undoAvailable_, undoDirty_;
     int first_, last_, row_, digit_, operation_, nameCursor_, sampleIndex_;
-    bool dirty_, zoom_;
+    bool dirty_;
     int displayedBpm_, beatDigit_;
     double previewProgress_;
     std::string original_, name_, status_, previewPath_;

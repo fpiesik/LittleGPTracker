@@ -10,6 +10,7 @@
 #include "Services/Audio/Audio.h"
 #include "System/Console/Trace.h"
 #include "System/io/Status.h"
+#include <algorithm>
 #include <assert.h>
 
 #include <stdio.h>
@@ -168,6 +169,32 @@ void SampleInstrument::OnStart() {
 	tableState_.Reset() ;
 } ;
 
+bool SampleInstrument::hasSliceEnds(int frames) {
+    return !sliceEnds_.empty() && int(sliceEnds_.size()) == slices_->GetInt() &&
+           sliceEnds_.back() <= frames;
+}
+
+std::vector<int> SampleInstrument::GetSliceEnds(int frames) {
+    if (hasSliceEnds(frames))
+        return sliceEnds_;
+    std::vector<int> ends;
+    const int count = slices_->GetInt();
+    if (count > 1 && count <= MAX_SLICES) {
+        const int length = std::min(loopEnd_->GetInt(), frames) / count;
+        if (length > 0)
+            for (int i = 1; i <= count; ++i)
+                ends.push_back(i * length);
+    }
+    return ends;
+}
+
+void SampleInstrument::SwapSliceEnds(std::vector<int> &ends) {
+    if (ends.size() == 1)
+        ends.clear();
+    sliceEnds_.swap(ends);
+    slices_->SetInt(sliceEnds_.empty() ? 1 : int(sliceEnds_.size()));
+}
+
 bool SampleInstrument::Start(int channel, unsigned char midinote, int flags) {
     bool cleanstart = flags & 1;
 
@@ -234,14 +261,25 @@ bool SampleInstrument::Start(int channel, unsigned char midinote, int flags) {
 	 rp->reverse_=false ;
 
      float driverRate = float(Audio::GetInstance()->GetSampleRate());
-     int isSliced = slices_->GetInt() > 1;
+     const int sliceCount = slices_->GetInt();
+     const bool isSliced = sliceCount > 1;
+     rp->explicitSlice_ = false;
      if (isSliced) {
          const int sliceIndex = int(rp->midiNote_) - sliceBase_->GetInt();
-         if (sliceIndex < 0 || sliceIndex >= slices_->GetInt())
+         if (sliceIndex < 0 || sliceIndex >= sliceCount)
              return false;
-         int slice = rp->rendLoopEnd_ / slices_->GetInt();
-         rp->rendLoopStart_ = sliceIndex * slice;
-         rp->rendLoopEnd_ = (sliceIndex + 1) * slice;
+         const int frames = source_->GetSize(rp->midiNote_);
+         if (!source_->IsMulti() && hasSliceEnds(frames)) {
+             rp->explicitSlice_ = true;
+             rp->rendLoopStart_ = sliceIndex ? sliceEnds_[sliceIndex - 1] : 0;
+             rp->rendLoopEnd_ = sliceEnds_[sliceIndex];
+         } else {
+             const int length = std::min(rp->rendLoopEnd_, frames) / sliceCount;
+             if (length <= 0)
+                 return false;
+             rp->rendLoopStart_ = sliceIndex * length;
+             rp->rendLoopEnd_ = (sliceIndex + 1) * length;
+         }
      }
 
 	 switch (loopmode) {
@@ -619,7 +657,8 @@ bool SampleInstrument::Render(int channel, fixed *buffer, int size, int flags) {
     short* loopPosition=(short *)(wavbuf+rp->rendLoopStart_*2*channelCount) ;
     short* lastSample=(short *)(wavbuf+(rp->rendLoopEnd_-1)*2*channelCount) ;
 
-    if (/*(loopMode==SILM_OSCFINE)||*/(rp->reverse_))
+    const bool explicitSlice = rp->explicitSlice_;
+    if (!explicitSlice && rp->reverse_)
     {
 			lastSample=(short *)(wavbuf+rp->rendLoopEnd_*2*channelCount) ;
 		}
@@ -667,9 +706,9 @@ bool SampleInstrument::Render(int channel, fixed *buffer, int size, int flags) {
 
 			// look where we are, if we need to
 
-			if (!rpReverse) { //Looping forward 
-				if (input>=lastSample/*-((loopMode==SILM_OSCFINE)?1:0)*/) {
-					switch(loopMode) {
+            if (!rpReverse) { // Looping forward
+                if (explicitSlice ? input > lastSample : input >= lastSample) {
+                    switch (loopMode) {
                     case SILM_ONESHOT:
                         *rpFinished = true;
                         break;
@@ -685,6 +724,10 @@ bool SampleInstrument::Render(int channel, fixed *buffer, int size, int flags) {
                         }
                         break;
                     case SILM_LOOP_PINGPONG:
+                        if (explicitSlice) {
+                            input = lastSample;
+                            fpPos = 0;
+                        }
                         if ((loopPosition > lastSample)) {
                             if (input <= lastSample || input >= loopPosition) {
                                 rpReverse = !rpReverse;
@@ -713,11 +756,11 @@ bool SampleInstrument::Render(int channel, fixed *buffer, int size, int flags) {
                     case SILM_LAST:
                         NAssert(0);
                         break;
-					} ;
-				}
-			} else { // Looping backward
-				if (input<lastSample) {
-					switch(loopMode) {
+                    };
+                }
+            } else { // Looping backward
+                if (input < (explicitSlice ? loopPosition : lastSample)) {
+                    switch (loopMode) {
                     case SILM_ONESHOT:
                         *rpFinished = true;
                         break;
@@ -733,6 +776,10 @@ bool SampleInstrument::Render(int channel, fixed *buffer, int size, int flags) {
                         }
                         break;
                     case SILM_LOOP_PINGPONG:
+                        if (explicitSlice) {
+                            input = loopPosition;
+                            fpPos = 0;
+                        }
                         if ((loopPosition > lastSample)) {
                             if (input <= lastSample || input >= loopPosition) {
                                 rpReverse = !rpReverse;
@@ -761,11 +808,10 @@ bool SampleInstrument::Render(int channel, fixed *buffer, int size, int flags) {
                     case SILM_LAST:
                         NAssert(0);
                         break;
-					} ;
-				}
-			};
+                    };
+                }
+            };
 
-			
       if (*rpFinished) {
 				count=-1 ;
 			} else {
@@ -841,91 +887,93 @@ bool SampleInstrument::Render(int channel, fixed *buffer, int size, int flags) {
           }
         }
 
-        short *i2=i1+channelCount ;
+        short *i2 = explicitSlice && i1 == lastSample ? i1 : i1 + channelCount;
 
-				if (filtering) 
-        {
-					fltSpeedPtr=fltSpeed ;
-					fltHeightPtr=fltHeight ;
-					fltDelayPtr=fltDelay ;
-				}
+        if (filtering) {
+            fltSpeedPtr = fltSpeed;
+            fltHeightPtr = fltHeight;
+            fltDelayPtr = fltDelay;
+        }
 
-				for (int i=0;i<channelCount;i++) 
-        {
-					t2=s2 ; // move L to R if necessary
-					s1=i2fp(*i1++) ;
-          s2=i2fp(*i2++) ;
+        for (int i = 0; i < channelCount; i++) {
+            t2 = s2; // move L to R if necessary
+            s1 = i2fp(*i1++);
+            s2 = i2fp(*i2++);
 
-					switch(interpol) {
+            switch (interpol) {
 
-						case 0: // Linear interpolation
-						
-							eta=fpPos ;
-							inveta=fp_sub(FP_ONE,eta) ;
-		           
-							// interpolate
+            case 0: // Linear interpolation
 
-			  				s1=fp_mul(s1,inveta) ;
-							s2=fp_mul(s2,eta) ;
+                eta = fpPos;
+                inveta = fp_sub(FP_ONE, eta);
 
-							// Compute interpolated sample
+                // interpolate
 
-    					s1+=s2 ;
-							break ;
-							
-						case 1: // Nearest neighbor
-						
-							if (fpPos>zerofive) {
-								s1=s2 ;
-							} ;
-							break ;
-					}
+                s1 = fp_mul(s1, inveta);
+                s2 = fp_mul(s2, eta);
 
-				// apply feedback mix
+                // Compute interpolated sample
 
-					switch(rpFeedbackMode) {
-						case FB_NONE:
+                s1 += s2;
+                break;
 
-							feedbackPick++ ;
-							break ;
+            case 1: // Nearest neighbor
 
-						case FB_ADD:
+                if (fpPos > zerofive) {
+                    s1 = s2;
+                };
+                break;
+            }
 
-							s2=*feedbackPick++ ;
-							if (s2>f_32767) s2=f_32767 ;
-							if (s2<f_m32768) s2=f_m32768 ;
-							s2=fp_mul(s2,feedbackEta) ;
-							s1=fp_add(s1,s2) ;
-							break ;
+            // apply feedback mix
 
-						case FB_SUB:
+            switch (rpFeedbackMode) {
+            case FB_NONE:
 
-							s2=*feedbackPick++ ;
-							if (s2>f_32767) s2=f_32767 ;
-							if (s2<f_m32768) s2=f_m32768 ;
-							s2=fp_mul(s2,feedbackEta) ;
-							s1=fp_sub(s1,s2) ;
-							break ;
-					}
+                feedbackPick++;
+                break;
 
-				// crush predrive
+            case FB_ADD:
 
-					s2=fp_mul(s1,fpcrushvol) ;
+                s2 = *feedbackPick++;
+                if (s2 > f_32767)
+                    s2 = f_32767;
+                if (s2 < f_m32768)
+                    s2 = f_m32768;
+                s2 = fp_mul(s2, feedbackEta);
+                s1 = fp_add(s1, s2);
+                break;
 
-				// store result, applying crush
+            case FB_SUB:
 
-					s2=(s2&mask);
+                s2 = *feedbackPick++;
+                if (s2 > f_32767)
+                    s2 = f_32767;
+                if (s2 < f_m32768)
+                    s2 = f_m32768;
+                s2 = fp_mul(s2, feedbackEta);
+                s1 = fp_sub(s1, s2);
+                break;
+            }
 
-				// apply volume
+            // crush predrive
 
-          s2=fp_mul(s2,volfactor) ;
+            s2 = fp_mul(s1, fpcrushvol);
 
-				// apply filtering if needed
+            // store result, applying crush
 
-					if (filtering) {
+            s2 = (s2 & mask);
 
-						fixed lpin =fp_mul(s2,fltMixInv) ;
-      			fixed hpin = -fp_mul(s2,fltMix) ;
+            // apply volume
+
+            s2 = fp_mul(s2, volfactor);
+
+            // apply filtering if needed
+
+            if (filtering) {
+
+                fixed lpin = fp_mul(s2, fltMixInv);
+                fixed hpin = -fp_mul(s2,fltMix) ;
 							
     				fixed difr = fp_sub(lpin,*fltHeightPtr);
 
@@ -951,43 +999,43 @@ bool SampleInstrument::Render(int channel, fixed *buffer, int size, int flags) {
 						fltDelayPtr++ ;
 						fltHeightPtr++ ;
 						fltSpeedPtr++ ;
-					}
-					// apply attenuation
+            }
+                    // apply attenuation
 					s2=fp_mul(s2,fpattenuate) ;
-				}
+        }
 
-				if (channelCount==1) {
-					t2=s2 ;
-					feedbackPick++ ;
-				}
+        if (channelCount == 1) {
+            t2 = s2;
+            feedbackPick++;
+        }
 
-				if (feedbackPick>=feedbackEnd) {
-					feedbackPick=feedbackStart ;
-				} ;
+        if (feedbackPick >= feedbackEnd) {
+            feedbackPick = feedbackStart;
+        };
 
-				// introduce panning & vol - store result
+        // introduce panning & vol - store result
 
-				s2=fp_mul(s2,fixedpanl) ;
-				t2=fp_mul(t2,fixedpanr) ;
+        s2 = fp_mul(s2, fixedpanl);
+        t2 = fp_mul(t2, fixedpanr);
 
-				*result++=s2 ;
-				*result++=t2 ;
+        *result++ = s2;
+        *result++ = t2;
 
-				*feedbackIn++=s2 ;
-				*feedbackIn++=t2 ;
+        *feedbackIn++ = s2;
+        *feedbackIn++ = t2;
 
-				if (feedbackIn>=feedbackEnd) {
-					feedbackIn=feedbackStart ;
-				} ;
+        if (feedbackIn >= feedbackEnd) {
+            feedbackIn = feedbackStart;
+        };
 
-			// Computes new pos for next input sample
-			// fpPos is always relative to 'input' pointer
-		
-			   fpPos=fp_add(fpPos,fpSpeed) ;
-         int delta=fp2i(fpPos) ;
-         input+=channelCount*delta;
-         fpPos = fp_sub(fpPos,i2fp(delta)) ;
-			   count-- ;
+        // Computes new pos for next input sample
+        // fpPos is always relative to 'input' pointer
+
+        fpPos = fp_add(fpPos, fpSpeed);
+        int delta = fp2i(fpPos);
+        input += channelCount * delta;
+        fpPos = fp_sub(fpPos, i2fp(delta));
+        count--;
 			}
     }
     // Update 'reverse' mode if changed
@@ -1007,11 +1055,13 @@ bool SampleInstrument::Render(int channel, fixed *buffer, int size, int flags) {
     return somethingToMix;
 };
 
-void SampleInstrument::AssignSample(int i) {
-
-	 Variable *v=FindVariable(SIP_SAMPLE) ;
-	 v->SetInt(i) ;
-} ;
+void SampleInstrument::AssignSample(int i, bool preserveSliceEnds) {
+    Variable *v = FindVariable(SIP_SAMPLE);
+    if (preserveSliceEnds && i == v->GetInt())
+        updateInstrumentData(true);
+    else
+        v->SetInt(i);
+}
 
 int SampleInstrument::GetSampleIndex() {
 	 Variable *v=FindVariable(SIP_SAMPLE) ;
@@ -1076,23 +1126,22 @@ void SampleInstrument::Update(Observable &o,I_ObservableData *d)
 	FourCC id=v.GetID() ;
 
 	switch(id) {
-		case SIP_SAMPLE:	
-		{
-			if (running_) {
-				dirty_=true ; // we'll update later, when instrument gets re-triggered
-			} else {
-				updateInstrumentData(true) ;
-				SetChanged() ;
-				NotifyObservers();
-			} ;
-		}
-			break ;
+    case SIP_SAMPLE: {
+        sliceEnds_.clear();
+        if (running_) {
+            dirty_ = true; // we'll update later, when instrument gets
+                           // re-triggered
+        } else {
+            updateInstrumentData(true);
+            SetChanged();
+            NotifyObservers();
+        };
+    } break;
 
-
-
-		default:
-   //         Trace::Dump("Got notification from %c%c%c%c",fourcc[0],fourcc[1],fourcc[2],fourcc[3]) ;
-            break ;
+    default:
+        //         Trace::Dump("Got notification from
+        //         %c%c%c%c",fourcc[0],fourcc[1],fourcc[2],fourcc[3]) ;
+        break;
 	};
 } ;
 
@@ -1474,17 +1523,18 @@ const char *SampleInstrument::GetName() {
 }
 
 void SampleInstrument::Purge() {
-	IteratorPtr<Variable> it(GetIterator()) ;
-	for (it->Begin();!it->IsDone();it->Next()) {
-		Variable &v=it->CurrentItem() ;
-		v.Reset() ;
-	}
+    sliceEnds_.clear();
+    IteratorPtr<Variable> it(GetIterator());
+    for (it->Begin(); !it->IsDone(); it->Next()) {
+        Variable &v=it->CurrentItem() ;
+        v.Reset();
+    }
   source_ = NULL;
-/*    Variable *v=FindVariable(SIP_SAMPLE) ;
-	if (v->GetInt()!=-1) {
-	    v->SetInt(-1) ;
-	}*/
-} ;
+  /*    Variable *v=FindVariable(SIP_SAMPLE) ;
+      if (v->GetInt()!=-1) {
+          v->SetInt(-1) ;
+      }*/
+};
 
 bool SampleInstrument::IsEmpty() {
     Variable *v=FindVariable(SIP_SAMPLE) ;

@@ -5,11 +5,12 @@
 #include "SampleRenderingParams.h"
 #include "SRPUpdaters.h"
 
-#include "SoundSource.h"
-#include "Application/Model/Song.h" 
+#include "Application/Model/Song.h"
 #include "Foundation/Observable.h"
 #include "Foundation/Types/Types.h"
 #include "Foundation/Variables/WatchedVariable.h"
+#include "SoundSource.h"
+#include <vector>
 
 enum SampleInstrumentLoopMode {
     SILM_ONESHOT = 0,
@@ -81,9 +82,9 @@ public:
 	   // I_Observer
        virtual void Update(Observable &o,I_ObservableData *d);
        // Additional
-       void AssignSample(int i) ;
-	   int GetSampleIndex() ;
-	   int GetVolume() ;
+       void AssignSample(int i, bool preserveSliceEnds = false);
+       int GetSampleIndex();
+       int GetVolume() ;
 	   void SetVolume(int) ;
 	   int GetSampleSize(int channel=-1) ;
        int GetLoopEnd();
@@ -91,6 +92,12 @@ public:
        virtual const char *GetFileName();
  
   static void EnableDownsamplingLegacy();
+
+  enum { MAX_SLICES = 255 };
+  // Stored ends exclude frame 0. An empty list uses the legacy slice count.
+  const std::vector<int> &GetSliceEnds() const { return sliceEnds_; }
+  std::vector<int> GetSliceEnds(int frames);
+  void SwapSliceEnds(std::vector<int> &ends);
 
 protected:
 		void updateInstrumentData(bool search) ;
@@ -134,5 +141,8 @@ private:
        Variable *interpolation_;
 
        static bool useDirtyDownsampling_;
+
+       bool hasSliceEnds(int frames);
+       std::vector<int> sliceEnds_;
 } ;
 #endif

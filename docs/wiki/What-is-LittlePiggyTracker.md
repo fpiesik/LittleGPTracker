@@ -381,7 +381,10 @@ In oscillator modes, under 0x80 the feedback of specified length is added to the
   - pingpong will start at "start" and bounce the loop between loop start and loop end.
   - oscillator is a special mode where the loop selection (from loop start to loop end) is taken as oscillator data and automatically tuned. Experiment with different settings, do not forget 'root note' is your friend to tune the oscillator back in a useful range
   - looper sync will automatically tune a loop so that it plays exactly 16 bars. Use the root note to play twice faster/slower
-- **slices:** divides the sample into equal slices, mapped chromatically from C0 upward. Set to 1 to disable. Example: slices == 4 gives four slices on C0, C#0, D0, D#0. When slices > 1, the active loop mode applies within each slice — use "loop" for looped slices, "none" for one-shot.
+- **Slices** are set in the Sample Editor. **Slice to:** creates evenly spaced
+  markers that you can move on the waveform. Four slices map to C0, C#0, D0 and
+  D#0. The active loop mode applies within each slice. Use "loop" for looped
+  slices or "none" for one-shot playback.
 - **start:** start point of the sample regardless of if loop is enabled; in hex
 - **loop Start:** start point of the sample when loop is enabled; in hex
 - **loop End:** end point of the sample; in hex. You can play samples backwards by setting the end value lower than the start!

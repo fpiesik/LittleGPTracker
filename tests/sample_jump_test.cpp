@@ -1,11 +1,14 @@
 #include "Adapters/LINUX/System/LINUXSystem.h"
 #include "Adapters/Unix/FileSystem/UnixFileSystem.h"
 #include "Application/Instruments/CommandList.h"
+#include "Application/Instruments/InstrumentBank.h"
 #include "Application/Instruments/SampleEditBuffer.h"
 #include "Application/Instruments/SampleInstrument.h"
 #include "Application/Instruments/SamplePool.h"
+#include "Application/Persistency/PersistencyService.h"
 #include "Application/Player/PlayerChannel.h"
 #include "Application/Player/SyncMaster.h"
+#include "Application/Utils/char.h"
 #include "Services/Audio/Audio.h"
 #include <cassert>
 #include <cstdio>
@@ -77,5 +80,45 @@ int main() {
         assert(channel.Render(out, 128));
         assert(out[0] == 0 && out[1] == 0); // No stale audio after silence.
     }
-    puts("PLOF, RTRG and slice tests passed (synthetic audio, no hardware)");
+
+    InstrumentBank bank;
+    SampleInstrument &instrument =
+        *static_cast<SampleInstrument *>(bank.GetInstrument(0));
+    instrument.AssignSample(0);
+    instrument.FindVariable(SIP_SLICES)->SetInt(2);
+    instrument.FindVariable(SIP_END)->SetInt(3001);
+    const std::vector<int> legacy = instrument.GetSliceEnds(4096);
+    assert(legacy.size() == 2 && legacy[0] == 1500 && legacy[1] == 3000);
+
+    // Move the marker to the final frame, making the second slice one frame.
+    std::vector<int> ends;
+    ends.push_back(4095);
+    ends.push_back(4096);
+    const std::vector<int> expected = ends;
+    instrument.SwapSliceEnds(ends);
+    fixed out[8];
+    for (int mode = SILM_ONESHOT; mode <= SILM_LOOP_PINGPONG; ++mode) {
+        instrument.FindVariable(SIP_LOOPMODE)->SetInt(mode);
+        assert(instrument.Start(0, NOTE_C0 + 1));
+        assert(instrument.Render(0, out, 4, 0));
+        assert(out[0] * static_cast<long long>(out[1]) < 0);
+        assert(mode == SILM_ONESHOT ? out[2] == 0 && out[3] == 0
+                                   : out[6] == out[0] && out[7] == out[1]);
+        instrument.Stop(0);
+    }
+
+    const unsigned short clone = bank.Clone(0);
+    assert(clone != NO_MORE_INSTRUMENT);
+    assert(static_cast<SampleInstrument *>(bank.GetInstrument(clone))
+               ->GetSliceEnds(4096) == expected);
+    PersistencyDocument doc("");
+    doc.version_ = 160;
+    doc.InsertEndChild(TiXmlElement("INSTRUMENTBANK"));
+    TiXmlElement *node = doc.FirstChildElement("INSTRUMENTBANK");
+    bank.SaveContent(node);
+    InstrumentBank restored;
+    restored.RestoreContent(node);
+    assert(static_cast<SampleInstrument *>(restored.GetInstrument(0))
+               ->GetSliceEnds(4096) == expected);
+    puts("PLOF, RTRG, slice playback and persistence passed (synthetic audio)");
 }

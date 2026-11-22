@@ -22,8 +22,9 @@ struct renderParams {
     int rendFirst_;     // position of the first sample (can be either start or loop depending on the mode)
     int rendLoopStart_ ;// Loop start position
     int rendLoopEnd_ ;  // Loop end position
-    
-	fixed baseSpeed_ ;  // The base speed with respect to current note
+    bool explicitSlice_;
+
+    fixed baseSpeed_ ;  // The base speed with respect to current note
     fixed speed_ ;      // speed at which we currently travel the stream
 	fixed baseVolume_ ;  // Base volume the instrument was triggered with
 	fixed volume_ ;     // Current volume

@@ -1,4 +1,8 @@
 Unreleased
+    Match the Sample Editor text size to Song view and combine the shortcut legend on one line.
+    Add 1:1 waveform zoom to the Sample Editor and display the active zoom level.
+    Move slice creation to the Sample Editor and allow waveform markers to be moved
+    or appended individually. Selecting a marker also selects its slice.
     Match Instrument text size to Song/Phrase and place feedback beside attenuation.
     Remove offline Print FX and its FFmpeg dependency from the Instrument view.
     Group related sampler controls on shared rows in the Instrument view.

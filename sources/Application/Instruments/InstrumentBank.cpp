@@ -109,7 +109,17 @@ void InstrumentBank::SaveContent(TiXmlNode *node) {
 				data.InsertEndChild(param) ;
 				count++ ;
 			}
-			if (count) node->InsertEndChild(data) ;
+            if (instr->GetType() == IT_SAMPLE) {
+                const std::vector<int> &ends =
+                    static_cast<SampleInstrument *>(instr)->GetSliceEnds();
+                for (size_t i = 0; i < ends.size(); ++i) {
+                    TiXmlElement slice("PARAM");
+                    slice.SetAttribute("NAME", "slice end");
+                    slice.SetAttribute("VALUE", ends[i]);
+                    data.InsertEndChild(slice);
+                }
+            }
+            if (count) node->InsertEndChild(data) ;
 		}
 	}
 } ;
@@ -187,10 +197,25 @@ void InstrumentBank::RestoreContent(TiXmlElement *element) {
                 Variable *sliceBase = instr->FindVariable(SIP_SLICEBASE);
                 if (sliceBase)
                     sliceBase->SetInt(-1);
-                TiXmlElement *param = current->FirstChildElement();
-				while (param) {
-					const char *name=param->Attribute("NAME") ;
+                std::vector<int> ends;
+                bool validEnds = true;
+                for (TiXmlElement *param = current->FirstChildElement("PARAM");
+                     param; param = param->NextSiblingElement("PARAM")) {
+                    const char *name=param->Attribute("NAME") ;
 					const char *value=param->Attribute("VALUE") ;
+                    if (!name || !value)
+                        continue;
+                    if (it == IT_SAMPLE && !strcmp(name, "slice end")) {
+                        int end;
+                        validEnds = validEnds &&
+                                    param->QueryIntAttribute("VALUE", &end) ==
+                                        TIXML_SUCCESS &&
+                                    end > (ends.empty() ? 0 : ends.back()) &&
+                                    ends.size() < SampleInstrument::MAX_SLICES;
+                        if (validEnds)
+                            ends.push_back(end);
+                        continue;
+                    }
 
           // Convert old filter dist to newer filter mode
 
@@ -213,9 +238,12 @@ void InstrumentBank::RestoreContent(TiXmlElement *element) {
 						if (!strcmp(v.GetName(),name)) {
 							v.SetString(value) ;
 						} ;
-					}
-					param=param->NextSiblingElement() ;
-				}
+                    }
+                }
+                if (validEnds && ends.size() > 1 &&
+                    int(ends.size()) ==
+                        instr->FindVariable(SIP_SLICES)->GetInt())
+                    static_cast<SampleInstrument *>(instr)->SwapSliceEnds(ends);
                 if (sliceBase && sliceBase->GetInt() < 0)
                     sliceBase->SetInt(
                         instr->FindVariable(SIP_SLICES)->GetInt() > 1
@@ -288,6 +316,12 @@ unsigned short InstrumentBank::Clone(unsigned short i) {
 			dstV->CopyFrom(srcV) ;
 		}
 	}
+    if (src->GetType() == IT_SAMPLE) {
+        std::vector<int> ends =
+            static_cast<SampleInstrument *>(src)->GetSliceEnds();
+        if (!ends.empty())
+            static_cast<SampleInstrument *>(dst)->SwapSliceEnds(ends);
+    }
     return next;
 }
 
