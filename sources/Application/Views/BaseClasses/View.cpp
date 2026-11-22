@@ -52,7 +52,7 @@ bool View::UsesLargeText() const {
            (viewType_ == VT_SONG || viewType_ == VT_CHAIN ||
             viewType_ == VT_PHRASE || viewType_ == VT_TABLE ||
             viewType_ == VT_TABLE2 || viewType_ == VT_GROOVE ||
-            viewType_ == VT_MIXER) &&
+            viewType_ == VT_MIXER || viewType_ == VT_INSTRUMENT) &&
            w_.GetRect().Width() == 480;
 }
 
@@ -128,6 +128,7 @@ void View::drawMap(bool withTrackIndicators) {
             DrawString(pos._x, pos._y, "P", props);
             break;
         case VT_PROJECT:
+        case VT_MIDI_OPTIONS:
 #if defined(PLATFORM_X64)
         case VT_SETTINGS:
         case VT_RECORD_OPTIONS:

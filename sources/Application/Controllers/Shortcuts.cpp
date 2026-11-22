@@ -1,6 +1,7 @@
 #include "Shortcuts.h"
 #include "Externals/TinyXML/tinyxml.h"
 #include "System/Console/Trace.h"
+#include <cstring>
 
 namespace {
 struct DefaultBinding {
@@ -264,7 +265,6 @@ const DefaultBinding defaults[] = {
      true},
     {"instrument.new_table", "A", "LEFT+DOWN+RIGHT+UP+L+B+R+START+SELECT",
      true},
-    {"instrument.print_fx", "A", "LEFT+DOWN+RIGHT+UP+L+B+R+START+SELECT", true},
     {"instrument.begin_clone", "L+B", "", true},
     {"instrument.clone_table", "L+A", "", true},
     {"instrument.down", "DOWN", "A+B+L+R+START+SELECT", true},
@@ -453,6 +453,10 @@ bool Shortcuts::Load(const TiXmlElement *root, std::string &error) {
     for (const TiXmlElement *element = root->FirstChildElement(); element;
          element = element->NextSiblingElement()) {
         const char *action = element->Attribute("action");
+        // Let existing shortcut files keep their other bindings.
+        if (action && !std::strcmp(action, "instrument.print_fx") &&
+            !std::strcmp(element->Value(), "BIND"))
+            continue;
         int index = -1;
         for (int i = 0; action && i < Count; ++i)
             if (std::string(action) == defaults[i].name)

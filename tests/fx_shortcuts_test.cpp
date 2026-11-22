@@ -256,7 +256,7 @@ int main() {
     assert(playCalls == 1 && !playFromStart);
     project.RemoveObserver(songSwitch);
 
-    // Record Options is a separate view: ordinary A/B and bare arrows no
+    // Record Options is a separate view: ordinary A and bare arrows no
     // longer edit or exit. Exercise shipped XML and compiled defaults.
     for (int configuration = 0; configuration < 2; ++configuration) {
         if (configuration == 0) {
@@ -274,8 +274,7 @@ int main() {
         SwitchObserver back(VT_PROJECT);
         record.AddObserver(back);
         SDLAudioDriver::RecordChannels = 1;
-        const unsigned short inactive[] = {EPBM_A, EPBM_B, EPBM_LEFT,
-                                           EPBM_RIGHT};
+        const unsigned short inactive[] = {EPBM_A, EPBM_LEFT, EPBM_RIGHT};
         for (unsigned i = 0; i < sizeof(inactive) / sizeof(inactive[0]); ++i)
             record.ProcessButtonMask(inactive[i], true);
         assert(SDLAudioDriver::RecordChannels == 1 && back.calls == 0);
@@ -318,6 +317,10 @@ int main() {
         assert(back.calls == 1);
         record.ProcessButtonMask(EPBM_SELECT | EPBM_LEFT, true);
         assert(back.calls == 2);
+        record.ProcessButtonMask(EPBM_B, false);
+        assert(back.calls == 2);
+        record.ProcessButtonMask(EPBM_B, true);
+        assert(back.calls == 3);
         record.RemoveObserver(back);
     }
     return 0;

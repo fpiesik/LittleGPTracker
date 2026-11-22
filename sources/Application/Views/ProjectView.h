@@ -33,4 +33,15 @@ private:
   unsigned long lastClock_;
   UIField *tempoField_;
 } ;
+
+class MidiOptionsView : public FieldView {
+  public:
+    MidiOptionsView(GUIWindow &window, ViewData *data);
+
+    void DrawView();
+    void ProcessButtonMask(unsigned short mask, bool pressed);
+    void OnPlayerUpdate(PlayerEventType, unsigned int) {}
+    void OnFocus() {}
+};
+
 #endif

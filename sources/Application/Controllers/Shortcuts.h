@@ -239,7 +239,6 @@ class Shortcuts {
         InstrumentBeginNew,
         InstrumentImportSample,
         InstrumentNewTable,
-        InstrumentPrintFx,
         InstrumentBeginClone,
         InstrumentCloneTable,
         InstrumentDown,

@@ -48,16 +48,12 @@ SampleInstrument::SampleInstrument() {
 
      source_=0 ;
      dirty_=false ;
-     running_=false ;
-     fxPresets[0] = "room";
-     fxPresets[1] = "hall";
-     fxPresets[2] = "spring";
-     fxPresets[3] = "church";
+     running_ = false;
 
-// Initialize exported variables
+     // Initialize exported variables
 
-	 WatchedVariable *wv=new SampleVariable("sample",SIP_SAMPLE) ;
-	 Insert(wv) ;
+     WatchedVariable *wv = new SampleVariable("sample", SIP_SAMPLE);
+     Insert(wv) ;
 	 wv->AddObserver(*this) ;
 	 
 	 volume_=new Variable("volume",SIP_VOLUME,0x80) ;
@@ -131,15 +127,6 @@ SampleInstrument::SampleInstrument() {
 
 	 fbMix_=new Variable("feedback mix",SIP_FBMIX,0x00) ;
 	 Insert(fbMix_) ;
-
-     printFx_ = new Variable("print fx", SIP_PRINTFX, fxPresets, 4, 3);
-     Insert(printFx_);
-
-     irPad_ = new Variable("pad with silence", SIP_IR_PAD, 0);
-     Insert(irPad_);
-
-     irWet_ = new Variable("effect amount", SIP_IR_WET, 45);
-     Insert(irWet_);
 
      // Initalize instrument's voices update list
 

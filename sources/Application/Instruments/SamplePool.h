@@ -43,16 +43,14 @@ public:
   // Caller stops playback and holds the mixer lock. Takes ownership of both
   // pointers.
   void InstallEditedSample(int index, char *name, SoundSource *source);
-  bool IsImported(std::string name);
-  // int InsertSample(const std::string& sampleName, bool imported, std::string fi);
-  int Reassign(std::string name, bool imported);
+  // int InsertSample(const std::string& sampleName, bool imported, std::string
+  // fi);
   void PurgeSample(int i);
   const char *GetSampleLib();
+
 protected:
-  void unload(int i);
   int loadSample(const char *path);
   int loadSoundFont(const char *path);
-  int getIndexOf(const char *path);
   int count_;
   char *names_[MAX_PIG_SAMPLES];
   SoundSource *wav_[MAX_PIG_SAMPLES];

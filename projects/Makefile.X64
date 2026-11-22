@@ -10,7 +10,6 @@ DEFINES := \
         -DSDL2 \
         -DSDLAUDIO \
         -DRTMIDI \
-        -DFFMPEG_ENABLED \
         -D_FEAT_MIDI_LOCK
 
 ALSA_CFLAGS := $(shell pkg-config alsa --cflags)

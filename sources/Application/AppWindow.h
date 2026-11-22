@@ -99,6 +99,7 @@ class AppWindow : public GUIWindow, I_Observer, Status {
     ChainView *_chainView;
     PhraseView *_phraseView;
     ProjectView *_projectView;
+    MidiOptionsView *_midiOptionsView;
 #if defined(PLATFORM_X64)
     RecordOptionsView *_recordOptionsView;
     SettingsView *_settingsView;

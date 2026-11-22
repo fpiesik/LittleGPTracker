@@ -1,7 +1,6 @@
 #ifndef _INSTRUMENT_VIEW_H_
 #define _INSTRUMENT_VIEW_H_
 
-#include "Application/FX/FxPrinter.h"
 #include "BaseClasses/FieldView.h"
 #include "Foundation/Observable.h"
 #include "ViewData.h"
@@ -17,12 +16,13 @@ public:
 	virtual void OnFocus() ;
 
 protected:
-	void warpToNext(int offset) ;
-	void onInstrumentChange() ;
-	void fillSampleParameters() ;
-	void fillMidiParameters() ;
-	InstrumentType getInstrumentType() ;
-	void Update(Observable &o,I_ObservableData *d) ;
+  GUIPoint GetAnchor();
+  void warpToNext(int offset);
+  void onInstrumentChange();
+  void fillSampleParameters();
+  void fillMidiParameters();
+  InstrumentType getInstrumentType();
+  void Update(Observable &o, I_ObservableData *d);
 
 private:
 #ifdef LGPT_PLAITS

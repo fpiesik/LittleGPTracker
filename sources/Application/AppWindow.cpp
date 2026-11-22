@@ -94,6 +94,7 @@ AppWindow::AppWindow(I_GUIWindowImp &imp) : GUIWindow(imp) {
     _chainView = 0;
     _phraseView = 0;
     _projectView = 0;
+    _midiOptionsView = 0;
 #if defined(PLATFORM_X64)
     _recordOptionsView = 0;
     _settingsView = 0;
@@ -490,6 +491,8 @@ void AppWindow::LoadProject(const Path &p) {
 
     _projectView = new ProjectView((*this), _viewData);
     _projectView->AddObserver((*this));
+    _midiOptionsView = new MidiOptionsView(*this, _viewData);
+    _midiOptionsView->AddObserver(*this);
 #if defined(PLATFORM_X64)
     _recordOptionsView = new RecordOptionsView(*this, _viewData);
     _recordOptionsView->AddObserver(*this);
@@ -565,6 +568,7 @@ void AppWindow::CloseProject() {
     SAFE_DELETE(_chainView);
     SAFE_DELETE(_phraseView);
     SAFE_DELETE(_projectView);
+    SAFE_DELETE(_midiOptionsView);
 #if defined(PLATFORM_X64)
     SAFE_DELETE(_recordOptionsView);
     SAFE_DELETE(_settingsView);
@@ -719,6 +723,9 @@ void AppWindow::Update(Observable &o, I_ObservableData *d) {
 #endif
         case VT_PROJECT:
             _currentView = _projectView;
+            break;
+        case VT_MIDI_OPTIONS:
+            _currentView = _midiOptionsView;
             break;
         case VT_INSTRUMENT:
             _currentView = _instrumentView;

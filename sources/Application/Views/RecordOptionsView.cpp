@@ -67,7 +67,8 @@ void RecordOptionsView::ProcessButtonMask(unsigned short mask, bool pressed) {
                 (SDLAudioDriver::RecordCountIn + direction + 9) % 9;
         isDirty_ = true;
     }
-    if (keys.Matches(Shortcuts::RecordOptionsBack, mask, pressed)) {
+    if ((pressed && mask == EPBM_B) ||
+        keys.Matches(Shortcuts::RecordOptionsBack, mask, pressed)) {
         ViewType type = VT_PROJECT;
         ViewEvent event(VET_SWITCH_VIEW, &type);
         SetChanged();

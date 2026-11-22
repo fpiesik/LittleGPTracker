@@ -73,6 +73,7 @@ class SDLAudioDriver : public AudioDriver {
     char *miniBlank_;
     int bufferPos_;
     int bufferSize_;
+    int readyBlocks_, pendingRenders_, blockBytes_;
     int sampleRate_;
     SDLAudioDriverThread *thread_;
     Uint32 startTime_;

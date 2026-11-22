@@ -87,6 +87,14 @@ int main() {
     assert(configured.Matches(Shortcuts::GrooveClear, 16 | 64, true));
     assert(!configured.Matches(Shortcuts::GrooveClear, 32 | 64, true));
     assert(!configured.Matches(Shortcuts::GrooveClear, 16 | 64, false));
+    // Existing shortcut files can still contain the removed Print FX binding.
+    assert(Load(configured,
+                "<SHORTCUTS version='1'>"
+                "<BIND action='instrument.print_fx' keys='A' event='press'/>"
+                "<BIND action='groove.clear' keys='L+A' event='press'/>"
+                "</SHORTCUTS>"));
+    assert(configured.Matches(Shortcuts::GrooveClear, 16 | 64, true));
+    assert(!configured.Matches(Shortcuts::GrooveClear, 32 | 64, true));
     // Invalid edits do not replace any part of the active configuration.
     const char *bad[] = {"<SHORTCUTS/>",
                          "<SHORTCUTS version='2'/>",

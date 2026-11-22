@@ -59,9 +59,6 @@
     <Filter Include="Source Files\Application\Utils">
       <UniqueIdentifier>{2bf42e67-d6c9-4a28-9b22-d2da9870401d}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source Files\Application\FX">
-      <UniqueIdentifier>{745c6f89-fde9-411b-8ae0-e3d4cb759dd5}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Source Files\Application\Player">
       <UniqueIdentifier>{bebe098d-e35b-430f-84c1-322eb28d6349}</UniqueIdentifier>
     </Filter>
@@ -377,9 +374,6 @@
     </ClCompile>
     <ClCompile Include="..\sources\Application\Utils\wildcard.cpp">
       <Filter>Source Files\Application\Utils</Filter>
-    </ClCompile>
-    <ClCompile Include="..\sources\Application\FX\FxPrinter.cpp">
-      <Filter>Source Files\Application\FX</Filter>
     </ClCompile>
     <ClCompile Include="..\sources\Application\Player\Player.cpp">
       <Filter>Source Files\Application\Player</Filter>
@@ -797,9 +791,6 @@
     </ClInclude>
     <ClInclude Include="..\sources\Application\utils\HexBuffers.h">
       <Filter>Source Files\Application\Utils</Filter>
-    </ClInclude>
-    <ClInclude Include="..\sources\Application\FX\FxPrinter.h">
-      <Filter>Source Files\Application\FX</Filter>
     </ClInclude>
     <ClInclude Include="..\sources\Application\Player\FileEngine.h">
       <Filter>Source Files\Application\Player</Filter>

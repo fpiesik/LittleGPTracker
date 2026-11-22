@@ -19,8 +19,8 @@ Project settings use `project.*` bindings for navigation, field edits, activatio
 tap tempo (B), tempo nudges (B+Left/Right), playback/render and return to Song.
 Instrument slot changes (B+Left/Right for one slot, B+Down/Up for sixteen),
 view changes (R+Left to Phrase, R+Down to Table) and playback (START or
-R+START from the beginning) use `instrument.*` bindings. On the Sample, Table and Print FX rows,
-press A twice to import, allocate a table or print effects. The first press
+R+START from the beginning) use `instrument.*` bindings. Press A twice on
+Sample to import or on Table to allocate a table. The first press
 uses `begin_new`. The second uses the action for the focused row. The Edit
 Sample row opens the full-page editor with one press of `open_editor`. To clone an
 assigned sampler or MIDI table, focus Table, hold L and press B (`begin_clone`), then
@@ -466,19 +466,31 @@ folder within the sample library. The combined actions (for example
 `preview_next`) have their own bindings and work independently of `preview`.
 All entries use press events.
 
+## Midi Options
+
+Use `project.activate` (A) to open Midi Options from Project. The MIDI output
+and CLOCK OUT rows use UP/DOWN for selection and the `project.edit_*` bindings
+(A plus a direction). `record_options.back`
+(R+LEFT) or B returns to Project.
+
+CLOCK OUT is saved with the project. OFF disables synchronization messages,
+CLOCK sends MIDI clock pulses, CLOCK + TRANSPORT also sends Start/Stop, and
+TRANSPORT sends Start/Stop only. Clock pulses follow playback at 24 pulses per
+quarter note. New projects inherit the MIDISENDSYNC startup setting.
+
 ## Recording on Linux X64
 
 In Song, `song.record` (SELECT+A) starts capture on an empty slot with playback
 stopped and rendering disabled. Record Options opens from Project as a full-page
 view and keeps P highlighted in the navigator. UP/DOWN select Channels,
 Metronome, Metronome volume or Count in. A+LEFT/RIGHT change the selected value;
-R+LEFT returns to Project (`record_options.*`). The former `record_options.toggle`
+B or R+LEFT returns to Project (`record_options.*`). The former `record_options.toggle`
 entry is still accepted in older shortcut files but no longer changes a value.
 
 On Linux X64, open Settings from Project and use A+LEFT/RIGHT on Font to cycle
 through Original, Digital, Monster and Pixel. A custom startup font is also
 available in the cycle. The choice applies immediately and is restored from
-`font_selection` beside the executable. R+LEFT returns
+`font_selection` beside the executable. B or R+LEFT returns
 to Project. Settings shares these bindings with Record Options.
 
 During count-in, START cancels. During capture, START stops and opens the take

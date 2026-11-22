@@ -18,6 +18,13 @@ class MidiService : public T_Factory<MidiService>,
                     public I_Observer {
 
   public:
+    enum ClockOutMode {
+        CLOCK_OFF,
+        CLOCK_ONLY,
+        CLOCK_AND_TRANSPORT,
+        TRANSPORT_ONLY
+    };
+
     MidiService();
     virtual ~MidiService();
 
@@ -25,6 +32,9 @@ class MidiService : public T_Factory<MidiService>,
     void Close();
     bool Start();
     void Stop();
+
+    ClockOutMode GetClockOutMode() const { return clockOutMode_; }
+    void SetClockOutMode(ClockOutMode mode) { clockOutMode_ = mode; }
 
     void SelectDevice(const std::string &name);
 
@@ -79,7 +89,8 @@ class MidiService : public T_Factory<MidiService>,
     MidiInMerger *merger_;
     int midiDelay_;
     int tickToFlush_;
-    bool sendSync_;
+    ClockOutMode clockOutMode_;
+    bool playing_;
     SysMutex queueMutex_;
 };
 #endif

@@ -1,6 +1,7 @@
 #include "Project.h"
 #include "Application/Instruments/SampleInstrument.h"
 #include "Application/Instruments/SamplePool.h"
+#include "Application/Model/Config.h"
 #include "Application/Persistency/PersistencyService.h"
 #include "Application/Player/SyncMaster.h"
 #include "Foundation/Variables/WatchedVariable.h"
@@ -16,11 +17,10 @@
 #include "ProjectDatas.h"
 #include <math.h>
 
-Project::Project()
-:Persistent("PROJECT")
-,midiDeviceList_(0),
-tempoNudge_(0)
-{
+static const char *const midiClockOutModes[] = {
+    "OFF", "CLOCK", "CLOCK + TRANSPORT", "TRANSPORT"};
+
+Project::Project() : Persistent("PROJECT"), midiDeviceList_(0), tempoNudge_(0) {
     // Register/reset mixer persistence before PersistencyService loads a song.
     Mixer::GetInstance()->Clear();
     WatchedVariable *tempo = new WatchedVariable("tempo", VAR_TEMPO, 138);
@@ -48,12 +48,25 @@ tempoNudge_(0)
         new Variable("renderMode", VAR_RENDER, renderModes, MAX_RENDER_MODE, 0);
     this->Insert(renderMode);
 
-// Reload the midi device list
+    const char *sendSync = Config::GetInstance()->GetValue("MIDISENDSYNC");
+    MidiService::ClockOutMode defaultClockOut =
+        !sendSync || strcmp(sendSync, "YES") == 0
+            ? MidiService::CLOCK_AND_TRANSPORT
+            : MidiService::CLOCK_OFF;
+    MidiService::GetInstance()->SetClockOutMode(defaultClockOut);
+    WatchedVariable *clockOut = new WatchedVariable(
+        "midiClockOut", VAR_MIDI_CLOCK_OUT,
+        const_cast<char **>(midiClockOutModes), 4, defaultClockOut);
+    Insert(clockOut);
+    clockOut->AddObserver(*this);
 
-	buildMidiDeviceList() ;
+    // Reload the midi device list
 
-	WatchedVariable *midi=new WatchedVariable("midi",VAR_MIDIDEVICE,midiDeviceList_,midiDeviceListSize_) ;
-	this->Insert(midi) ;
+    buildMidiDeviceList();
+
+    WatchedVariable *midi = new WatchedVariable(
+        "midi", VAR_MIDIDEVICE, midiDeviceList_, midiDeviceListSize_);
+    this->Insert(midi) ;
 	midi->AddObserver(*this) ;
 
 
@@ -71,8 +84,7 @@ tempoNudge_(0)
 	tempoTapCount_=0 ;
 
 	Status::Set("About to load project") ;
-
-} ;
+};
 
 Project::~Project() {
 	delete song_ ;
@@ -166,17 +178,22 @@ InstrumentBank* Project::GetInstrumentBank() {
 void Project::Update(Observable &o,I_ObservableData *d) {
 	WatchedVariable &v=(WatchedVariable &)o ;
 	switch(v.GetID()) {
-		case VAR_MIDIDEVICE:
-			MidiService::GetInstance()->SelectDevice(std::string(v.GetString())) ;
- /*           bool enabled=v.GetBool() ;
-            Midi *midi=Midi::GetInstance() ;
-            if (enabled) {
-                midi->Init() ;
-            } else {
-                midi->Stop() ;
-                midi->Close() ;
-            }
- */           break ;
+    case VAR_MIDI_CLOCK_OUT:
+        MidiService::GetInstance()->SetClockOutMode(
+            static_cast<MidiService::ClockOutMode>(v.GetInt()));
+        break;
+    case VAR_MIDIDEVICE:
+        MidiService::GetInstance()->SelectDevice(std::string(v.GetString()));
+        /*           bool enabled=v.GetBool() ;
+                   Midi *midi=Midi::GetInstance() ;
+                   if (enabled) {
+                       midi->Init() ;
+                   } else {
+                       midi->Stop() ;
+                       midi->Close() ;
+                   }
+        */
+        break;
     }
 }
 

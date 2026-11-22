@@ -47,6 +47,7 @@ enum ViewType {
     VT_MIXER,
     VT_FX,
     VT_SAMPLE_EDITOR,
+    VT_MIDI_OPTIONS,
 #if defined(PLATFORM_X64)
     VT_RECORD_OPTIONS,
     VT_SETTINGS

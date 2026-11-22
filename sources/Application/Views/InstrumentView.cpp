@@ -1,4 +1,5 @@
 #include "InstrumentView.h"
+#include "Application/AppWindow.h"
 #include "Application/Controllers/Shortcuts.h"
 #include "Application/Utils/char.h"
 #ifdef LGPT_PLAITS
@@ -18,6 +19,7 @@
 #include "Foundation/Variables/Variable.h"
 #include "ModalDialogs/ImportSampleDialog.h"
 #include "ModalDialogs/MessageBox.h"
+#include "System/FileSystem/FileSystem.h"
 #include "System/System/System.h"
 
 #ifdef LGPT_PLAITS
@@ -46,6 +48,13 @@ InstrumentView::~InstrumentView() {
     if (current_ &&
         project_->GetInstrumentBank()->GetInstrument(currentIndex_) == current_)
         current_->RemoveObserver(*this);
+}
+
+GUIPoint InstrumentView::GetAnchor() {
+    GUIPoint position = View::GetAnchor();
+    if (w_.GetRect().Width() == 480)
+        --position._y;
+    return position;
 }
 
 InstrumentType InstrumentView::getInstrumentType() {
@@ -77,6 +86,7 @@ void InstrumentView::onInstrumentChange() {
     if (it == IT_SAMPLE || it == IT_PLAITS) {
         engine_.SetInt(it == IT_PLAITS ? 1 : 0);
         GUIPoint position = GetAnchor();
+        --position._y;
         T_SimpleList<UIField>::Insert(
             new UIIntVarField(position, engine_, "engine: %s", 0, 1, 1, 1));
     }
@@ -132,63 +142,52 @@ void InstrumentView::fillSampleParameters() {
 	I_Instrument *instr=bank->GetInstrument(i) ;
 	SampleInstrument *instrument=(SampleInstrument *)instr  ;
 	GUIPoint position=GetAnchor() ;
+    const bool compact = AppWindow::SCREEN_COLUMNS == 40;
+    const bool largeText = w_.GetRect().Width() == 480;
+    const int left = compact ? 5 : position._x;
+    position._x = left;
 
 #ifdef LGPT_PLAITS
     ++position._y;
 #endif
-    //	position._y+=View::fieldSpaceHeight_;
     Variable *v = instrument->FindVariable(SIP_SAMPLE);
-    SamplePool *sp=SamplePool::GetInstance() ;
-	UIIntVarField *f1=new UIIntVarField(position,*v,"sample: %s",0,sp->GetNameListSize()-1,1,0x10) ;
+    SamplePool *sp = SamplePool::GetInstance();
+    // Keep two cells between the longest displayed name and Edit.
+    UIIntVarField *f1 = new UIIntVarField(
+        position, *v,
+        compact ? "sample: %.20s"
+                : (largeText ? "sample: %.28s" : "sample: %.40s"),
+        0, sp->GetNameListSize() - 1, 1, 0x10);
     T_SimpleList<UIField>::Insert(f1);
 
-    position._y += 1;
+    position._x = left + (compact ? 30 : (largeText ? 37 : 50));
     f1 = new UIIntVarField(position, editSample_, "Edit", 0, 0, 0, 0);
     T_SimpleList<UIField>::Insert(f1);
-    position._y += 1;
-#ifdef FFMPEG_ENABLED
-    v = instrument->FindVariable(SIP_PRINTFX);
-    f1 = new UIIntVarField(position, *v, "%s", 0, 3, 1, 2);
-    T_SimpleList<UIField>::Insert(f1) ;
-
-    position._x += 7;
-    v = instrument->FindVariable(SIP_IR_WET);
-    f1 = new UIIntVarField(position, *v, "wet:%d%%", 0, 100, 1, 10);
-    T_SimpleList<UIField>::Insert(f1);
-    position._x += 9;
-
-    v = instrument->FindVariable(SIP_IR_PAD);
-    f1 = new UIIntVarField(position, *v, "pad:%dms", 0, 5000, 5, 100);
-    T_SimpleList<UIField>::Insert(f1);
-    position._x -= 16;
-#endif
+    position._x = left;
     position._y += 1;
     v=instrument->FindVariable(SIP_VOLUME) ;
 	f1=new UIIntVarField(position,*v,"volume: %d [%2.2X]",0,255,1,10) ;
 	T_SimpleList<UIField>::Insert(f1) ;
 
-    position._y+=1 ;
-	v=instrument->FindVariable(SIP_PAN) ;
-	f1=new UIIntVarField(position,*v,"pan: %2.2X",0,0xFE,1,0x10) ;
+    position._x = left + 18;
+    v = instrument->FindVariable(SIP_PAN);
+    f1=new UIIntVarField(position,*v,"pan: %2.2X",0,0xFE,1,0x10) ;
 	T_SimpleList<UIField>::Insert(f1) ;
 
-	position._y+=1 ;
-	v=instrument->FindVariable(SIP_ROOTNOTE) ;
+    position._x = left;
+    position._y += 1;
+    v=instrument->FindVariable(SIP_ROOTNOTE) ;
     f1 = new UINoteVarField(position, *v, "root note: %s", NOTE_C0, NOTE_C9, 1,
                             0x0C);
     T_SimpleList<UIField>::Insert(f1) ;
 
-	position._y+=1 ;
-	v=instrument->FindVariable(SIP_FINETUNE) ;
-	f1=new UIIntVarField(position,*v,"detune: %2.2X",0,255,1,0x10) ;
+    position._x = left + 18;
+    v = instrument->FindVariable(SIP_FINETUNE);
+    f1=new UIIntVarField(position,*v,"detune: %2.2X",0,255,1,0x10) ;
 	T_SimpleList<UIField>::Insert(f1) ;
 
-#ifdef LGPT_PLAITS
-    // Use one existing spacer row for the engine selector.
-    position._y += 1;
-#else
+    position._x = left;
     position._y += 2;
-#endif
     v=instrument->FindVariable(SIP_CRUSH);
 	f1=new UIIntVarField(position,*v,"crush: %d",1,0x10,1,4) ;
 	T_SimpleList<UIField>::Insert(f1) ;
@@ -197,16 +196,14 @@ void InstrumentView::fillSampleParameters() {
     v = instrument->FindVariable(SIP_CRUSHVOL);
     f1=new UIIntVarField(position,*v,"drive: %2.2X",0,0xFF,1,0x10) ;
 	T_SimpleList<UIField>::Insert(f1) ;
-    position._x -= 10;
-
-    position._y += 1;
-	v=instrument->FindVariable(SIP_DOWNSMPL) ;
-	f1=new UIIntVarField(position,*v,"downsample: %d",0,8,1,4) ;
+    position._x += 10;
+    v = instrument->FindVariable(SIP_DOWNSMPL);
+    f1=new UIIntVarField(position,*v,"downsample: %d",0,8,1,4) ;
 	T_SimpleList<UIField>::Insert(f1) ;
-
-
-	position._y+=2 ;
-	UIStaticField *sf=new UIStaticField(position,"flt cut/res:") ;
+    // The full filter row needs all 40 columns on compact displays.
+    position._x = compact ? 0 : left;
+    position._y += 2;
+    UIStaticField *sf=new UIStaticField(position,"flt cut/res:") ;
 	T_SimpleList<UIField>::Insert(sf) ;
 
 	position._x+=13 ;
@@ -218,25 +215,26 @@ void InstrumentView::fillSampleParameters() {
 	v=instrument->FindVariable(SIP_FILTRESO) ;
 	f1=new UIIntVarField(position,*v,"%2.2X",0,0xFF,1,0x10) ;
 	T_SimpleList<UIField>::Insert(f1) ;
-	position._x-=16 ;
+    position._x += 3;
+    v = instrument->FindVariable(SIP_FILTMIX);
+    f1 = new UIIntVarField(position, *v, compact ? "type:%2.2X" : "type: %2.2X",
+                           0, 0xFF, 1, 0x10);
+    T_SimpleList<UIField>::Insert(f1);
 
-	position._y+=1 ;
-	v=instrument->FindVariable(SIP_FILTMIX) ;
-	f1=new UIIntVarField(position,*v,"type: %2.2X",0,0xFF,1,0x10) ;
-	T_SimpleList<UIField>::Insert(f1) ;
+    position._x += compact ? 8 : 9;
+    v = instrument->FindVariable(SIP_FILTMODE);
+    f1 = new UIIntVarField(position, *v, compact ? "Mode:%s" : "Mode: %s", 0, 2,
+                           1, 1);
+    T_SimpleList<UIField>::Insert(f1);
 
-	position._y+=1 ;
-	v=instrument->FindVariable(SIP_FILTMODE) ;
-	f1=new UIIntVarField(position,*v,"Mode: %s",0,2,1,1) ;
-	T_SimpleList<UIField>::Insert(f1) ;
-
-	position._y+=1 ;
-	v=instrument->FindVariable(SIP_ATTENUATE) ;
+    position._x = compact ? 0 : left;
+    position._y += 1;
+    v=instrument->FindVariable(SIP_ATTENUATE) ;
 	f1=new UIIntVarField(position,*v,"attenuate: %d [%2.2X]",1,0xFF,1,0x10) ;
 	T_SimpleList<UIField>::Insert(f1) ;
 
-	position._y+=1 ;
-	sf=new UIStaticField(position,"fb tune/mix: ") ;
+    position._x += 21;
+    sf=new UIStaticField(position,"fb tune/mix: ") ;
 	T_SimpleList<UIField>::Insert(sf) ;
 
 	v=instrument->FindVariable(SIP_FBTUNE) ;
@@ -249,10 +247,10 @@ void InstrumentView::fillSampleParameters() {
 	f1=new UIIntVarField(position,*v,"%2.2X",0,0xFF,1,0X10) ;
 	T_SimpleList<UIField>::Insert(f1) ;
 
-	position._x-=16 ;
+    position._x = left;
 
-	position._y+=2;
-	v=instrument->FindVariable(SIP_INTERPOLATION) ;
+    position._y += 2;
+    v=instrument->FindVariable(SIP_INTERPOLATION) ;
 	f1=new UIIntVarField(position,*v,"interpolation: %s",0,1,1,1) ;
 	T_SimpleList<UIField>::Insert(f1) ;
 
@@ -282,8 +280,8 @@ void InstrumentView::fillSampleParameters() {
 	T_SimpleList<UIField>::Insert(f1) ;
 
 	v=instrument->FindVariable(SIP_TABLEAUTO) ;
-	position._y+=2 ;
-	UIIntVarField *f2=new UIIntVarField(position,*v,"automation: %s",0,1,1,1) ;
+    position._y += largeText ? 1 : 2;
+    UIIntVarField *f2=new UIIntVarField(position,*v,"automation: %s",0,1,1,1) ;
 	T_SimpleList<UIField>::Insert(f2) ;
 
 	position._y+=1 ;
@@ -440,12 +438,6 @@ void InstrumentView::ProcessButtonMask(unsigned short mask, bool pressed) {
                 value.SetInt(next);
                 isDirty_ = true;
             }
-        } else if (field == SIP_PRINTFX &&
-                   keys.Matches(Shortcuts::InstrumentPrintFx, mask, pressed)) {
-            mask = keys.RemainingButtons(Shortcuts::InstrumentPrintFx, mask);
-            FxPrinter printer(viewData_);
-            isDirty_ = printer.Run();
-            View::SetNotification(printer.GetNotification());
         }
     }
 
@@ -504,8 +496,7 @@ void InstrumentView::ProcessButtonMask(unsigned short mask, bool pressed) {
         viewMode_ = VM_CLONE;
     } else if (keys.Matches(Shortcuts::InstrumentBeginNew, mask, pressed)) {
         FourCC varID = ((UIIntVarField *)GetFocus())->GetVariableID();
-        if ((varID == SIP_TABLE) || (varID == MIP_TABLE) ||
-            (varID == SIP_SAMPLE) || (varID == SIP_PRINTFX)) {
+        if (varID == SIP_TABLE || varID == MIP_TABLE || varID == SIP_SAMPLE) {
             viewMode_ = VM_NEW;
         }
     }

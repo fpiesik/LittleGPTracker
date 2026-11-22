@@ -1,4 +1,11 @@
 Unreleased
+    Match Instrument text size to Song/Phrase and place feedback beside attenuation.
+    Remove offline Print FX and its FFmpeg dependency from the Instrument view.
+    Group related sampler controls on shared rows in the Instrument view.
+    Fix SDL2 playback falling behind the play cursor after an audio dropout.
+    Add CLOCK OUT modes OFF, CLOCK, CLOCK + TRANSPORT and TRANSPORT to Midi Options.
+    Allow B to return from Settings, Record Options and Midi Options.
+    Move MIDI output selection to Midi Options in the Project view.
     Add Pixel, a thin bitmap font with a slashed zero.
     Use C4 for MIDI note 60, allow C0 through C9 in note fields, and match the track indicator font to the grid.
     Show note and octave together above the instrument number in two-line track indicators.
@@ -31,7 +38,7 @@ Unreleased
     Make Song insert and Chain clone sequences editable. Deep clones retain velocity and require room for all Phrase copies.
     Make Song cursor movement, selection movement, page and section jumps configurable.
     Make Instrument field navigation, parameter edits, engine selection and clearing configurable.
-    Make Instrument sample editing, import, Print FX and table allocation/clone gestures configurable.
+    Make Instrument sample editing, import and table allocation/clone gestures configurable.
     Make Instrument slot changes, Phrase/Table navigation and playback shortcuts editable.
     Make Project settings controls editable, including tap tempo, tempo nudges and playback.
     Make sample editor controls configurable, including short-tap execution.

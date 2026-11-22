@@ -12,7 +12,6 @@
 #include "BaseClasses/UIIntVarField.h"
 #include "BaseClasses/UIStaticField.h"
 #include "BaseClasses/UITempoField.h"
-#include "Services/Midi/MidiService.h"
 #include "System/System/System.h"
 
 #if defined(PLATFORM_X64)
@@ -27,6 +26,73 @@
 #define ACTION_QUIT MAKE_FOURCC('Q', 'U', 'I', 'T')
 #define ACTION_PURGE_INSTRUMENT MAKE_FOURCC('P', 'R', 'G', 'I')
 #define ACTION_TEMPO_CHANGED    MAKE_FOURCC('T','E','M','P')
+#define ACTION_MIDI_OPTIONS MAKE_FOURCC('M', 'O', 'P', 'T')
+
+static unsigned short ProjectEditMask(const Shortcuts &keys,
+                                      unsigned short mask, bool pressed) {
+    static const struct {
+        Shortcuts::Action action;
+        unsigned short direction;
+    } edits[] = {
+        {Shortcuts::ProjectEditDown, EPBM_DOWN},
+        {Shortcuts::ProjectEditUp, EPBM_UP},
+        {Shortcuts::ProjectEditLeft, EPBM_LEFT},
+        {Shortcuts::ProjectEditRight, EPBM_RIGHT},
+    };
+
+    unsigned short fieldMask = 0;
+    for (unsigned i = 0; i < sizeof(edits) / sizeof(edits[0]); ++i) {
+        if (keys.Matches(edits[i].action, mask, pressed))
+            fieldMask |= EPBM_A | edits[i].direction;
+    }
+    return fieldMask;
+}
+
+MidiOptionsView::MidiOptionsView(GUIWindow &window, ViewData *data)
+    : FieldView(window, data) {
+    GUIPoint position = GetAnchor();
+    Variable *device = data->project_->FindVariable(VAR_MIDIDEVICE);
+    NAssert(device);
+    T_SimpleList<UIField>::Insert(new UIIntVarField(
+        position, *device, "MIDI: %s", 0, device->GetListSize(), 1, 1));
+    position._y += 1;
+    Variable *clockOut = data->project_->FindVariable(VAR_MIDI_CLOCK_OUT);
+    NAssert(clockOut);
+    T_SimpleList<UIField>::Insert(
+        new UIIntVarField(position, *clockOut, "CLOCK OUT: %s", 0, 3, 1, 1));
+}
+
+void MidiOptionsView::DrawView() {
+    Clear();
+    SetColor(CD_NORMAL);
+    GUITextProperties props;
+    GUIPoint title = GetTitlePosition();
+    DrawString(title._x, title._y, "Midi Options", props);
+    FieldView::Redraw();
+    drawMap();
+    EnableNotification();
+}
+
+void MidiOptionsView::ProcessButtonMask(unsigned short mask, bool pressed) {
+    if (!pressed)
+        return;
+
+    const Shortcuts &keys = Shortcuts::Get();
+    if ((pressed && mask == EPBM_B) ||
+        keys.Matches(Shortcuts::RecordOptionsBack, mask, pressed)) {
+        ViewType type = VT_PROJECT;
+        ViewEvent event(VET_SWITCH_VIEW, &type);
+        SetChanged();
+        NotifyObservers(&event);
+        return;
+    }
+    unsigned short fieldMask = ProjectEditMask(keys, mask, pressed);
+    if (keys.Matches(Shortcuts::ProjectUp, mask, pressed))
+        fieldMask |= EPBM_UP;
+    if (keys.Matches(Shortcuts::ProjectDown, mask, pressed))
+        fieldMask |= EPBM_DOWN;
+    FieldView::ProcessButtonMask(fieldMask);
+}
 
 static void SaveAsProjectCallback(View &v,ModalView &dialog) {
 
@@ -186,12 +252,10 @@ ProjectView::ProjectView(GUIWindow &w,ViewData *data):FieldView(w,data) {
     a1->AddObserver(*this);
     T_SimpleList<UIField>::Insert(a1);
 
-    v = project_->FindVariable(VAR_MIDIDEVICE);
-    NAssert(v);
     position._y += 2;
-    field = new UIIntVarField(position, *v, "MIDI: %s", 0,
-                              MidiService::GetInstance()->Size(), 1, 1);
-    T_SimpleList<UIField>::Insert(field);
+    a1 = new UIActionField("Midi Options", ACTION_MIDI_OPTIONS, position);
+    a1->AddObserver(*this);
+    T_SimpleList<UIField>::Insert(a1);
 
     position._y += 2;
     v = project_->FindVariable(VAR_RENDER);
@@ -235,16 +299,12 @@ void ProjectView::ProcessButtonMask(unsigned short mask, bool pressed) {
         {Shortcuts::ProjectUp, EPBM_UP},
         {Shortcuts::ProjectLeft, EPBM_LEFT},
         {Shortcuts::ProjectRight, EPBM_RIGHT},
-        {Shortcuts::ProjectEditDown, EPBM_A | EPBM_DOWN},
-        {Shortcuts::ProjectEditUp, EPBM_A | EPBM_UP},
-        {Shortcuts::ProjectEditLeft, EPBM_A | EPBM_LEFT},
-        {Shortcuts::ProjectEditRight, EPBM_A | EPBM_RIGHT},
         {Shortcuts::ProjectNudgeDown, EPBM_B | EPBM_LEFT},
         {Shortcuts::ProjectNudgeUp, EPBM_B | EPBM_RIGHT},
     };
 
     const Shortcuts &keys = Shortcuts::Get();
-    unsigned short fieldMask = 0;
+    unsigned short fieldMask = ProjectEditMask(keys, mask, pressed);
     for (unsigned i = 0; i < sizeof(fields) / sizeof(fields[0]); ++i)
         if (keys.Matches(fields[i].action, mask, pressed))
             fieldMask |= fields[i].fieldMask;
@@ -329,6 +389,13 @@ void ProjectView::Update(Observable &,I_ObservableData *data) {
 	}
     Player *player = Player::GetInstance();
     switch (fourcc) {
+    case ACTION_MIDI_OPTIONS: {
+        ViewType type = VT_MIDI_OPTIONS;
+        ViewEvent event(VET_SWITCH_VIEW, &type);
+        SetChanged();
+        NotifyObservers(&event);
+        break;
+    }
 #if defined(PLATFORM_X64)
     case ACTION_SETTINGS:
     case ACTION_RECORD_OPTIONS: {

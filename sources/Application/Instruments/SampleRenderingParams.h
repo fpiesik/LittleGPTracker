@@ -32,8 +32,7 @@ struct renderParams {
 	bool retrig_ ;       // true if we're retriggering
 	int retrigLoop_ ;   // number of ticks before retrig
 	int retrigCount_ ;  // current tick countdown before retrig
-	int retrigOffset_ ; // offset in ticks after retrig
-    int printFx_;       // Impulse response-based printable reverb
+    int retrigOffset_;  // offset in ticks after retrig
 
     bool finished_; // the instrument has cut off
 

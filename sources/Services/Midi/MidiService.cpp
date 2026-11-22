@@ -11,7 +11,7 @@
 
 MidiService::MidiService()
     : T_SimpleList<MidiOutDevice>(true), inList_(true), device_(0),
-      sendSync_(true) {
+      clockOutMode_(CLOCK_AND_TRANSPORT), playing_(false) {
     for (int i = 0; i < MIDI_MAX_BUFFERS; i++) {
         queues_[i] = new T_SimpleList<MidiMessage>(true);
     }
@@ -20,7 +20,8 @@ MidiService::MidiService()
 
     const char *sendSync = Config::GetInstance()->GetValue("MIDISENDSYNC");
     if (sendSync) {
-        sendSync_ = (strcmp(sendSync, "YES") == 0);
+        clockOutMode_ =
+            strcmp(sendSync, "YES") == 0 ? CLOCK_AND_TRANSPORT : CLOCK_OFF;
     }
 };
 
@@ -70,7 +71,8 @@ void MidiService::QueueMessage(MidiMessage &m) {
 
 void MidiService::Trigger() {
     AdvancePlayQueue();
-    if (device_ && sendSync_) {
+    if (device_ && playing_ &&
+        (clockOutMode_ == CLOCK_ONLY || clockOutMode_ == CLOCK_AND_TRANSPORT)) {
         SyncMaster *sm = SyncMaster::GetInstance();
         if (sm->MidiSlice()) {
             MidiMessage msg;
@@ -174,6 +176,7 @@ void MidiService::stopDevice() {
  * starts midi device when playback starts
  */
 void MidiService::OnPlayerStart() {
+    playing_ = true;
     if (deviceName_.size() != 0) {
         stopDevice();
         startDevice();
@@ -182,7 +185,8 @@ void MidiService::OnPlayerStart() {
         startDevice();
     }
 
-    if (sendSync_) {
+    if (clockOutMode_ == CLOCK_AND_TRANSPORT ||
+        clockOutMode_ == TRANSPORT_ONLY) {
         MidiMessage msg;
         msg.status_ = 0xFA;
         QueueMessage(msg);
@@ -193,7 +197,9 @@ void MidiService::OnPlayerStart() {
  * queues midi stop message when player stops
  */
 void MidiService::OnPlayerStop() {
-    if (sendSync_) {
+    playing_ = false;
+    if (clockOutMode_ == CLOCK_AND_TRANSPORT ||
+        clockOutMode_ == TRANSPORT_ONLY) {
         MidiMessage msg;
         msg.status_ = 0xFC;
         QueueMessage(msg);

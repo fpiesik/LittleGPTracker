@@ -3,8 +3,7 @@ include $(PWD)/rules_base
 DEFINES := \
 	-DPLATFORM_$(PLATFORM) \
 	-D_DEBUG \
-	-DDEBUG \
-	-DFFMPEG_ENABLED
+	-DDEBUG
 
 WTOOLPATH=C:\MinGW\bin
 PREFIX := 

@@ -248,7 +248,6 @@
     <BIND action="instrument.begin_new" keys="A" exclude="LEFT+DOWN+RIGHT+UP+L+B+R+START+SELECT" event="press" />
     <BIND action="instrument.import_sample" keys="A" exclude="LEFT+DOWN+RIGHT+UP+L+B+R+START+SELECT" event="press" />
     <BIND action="instrument.new_table" keys="A" exclude="LEFT+DOWN+RIGHT+UP+L+B+R+START+SELECT" event="press" />
-    <BIND action="instrument.print_fx" keys="A" exclude="LEFT+DOWN+RIGHT+UP+L+B+R+START+SELECT" event="press" />
     <BIND action="instrument.begin_clone" keys="L+B" exclude="" event="press" />
     <BIND action="instrument.clone_table" keys="L+A" exclude="" event="press" />
     <!-- Engine selector: hold engine_modifier and use the navigation bindings. -->

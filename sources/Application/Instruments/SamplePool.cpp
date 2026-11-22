@@ -120,15 +120,6 @@ void SamplePool::Sort() {
 	}
 }
 
-int SamplePool::getIndexOf(const char *name) {
-    for (int i=0;i<count_;i++) {
-		if (strcmp(names_[i], name)==0) {
-			return i;
-		}
-	}
-	return -1;
-}
-
 SoundSource *SamplePool::GetSource(int i) {
 	return wav_[i] ;
 } ;
@@ -238,42 +229,6 @@ int SamplePool::ImportSample(Path &path) {
     return !status ?(count_-1):(-status) ;
 };
 
-bool SamplePool::IsImported(std::string name) {
-    std::string dpath="samples:";
-    dpath += name;
-    Path dstPath(dpath.c_str());
-    Path checkPath(dstPath.GetPath());
-    return checkPath.Exists();
-}
-
-/*
-    Unsorted reassign for now
-    Returns the index of the sample in the pool
-    count_-1 position if new
-    previous position if already imported
-*/
-int SamplePool::Reassign(std::string name, bool imported) {
-    if (count_ == MAX_PIG_SAMPLES)
-        return -1;
-    int insertedIndex = getIndexOf(name.c_str());
-    if (imported)
-        unload(insertedIndex);
-
-    std::string aliasPath = "samples:";
-    aliasPath += name;
-    Path dstPath(aliasPath.c_str());
-
-    if (loadSample(dstPath.GetCanonicalPath().c_str())) {
-        SetChanged();
-        SamplePoolEvent ev;
-        ev.index_ = getIndexOf(name.c_str());;
-        ev.type_=SPET_INSERT;
-        NotifyObservers(&ev);
-        return ev.index_;
-    }
-    return -1;
-}
-
 void SamplePool::PurgeSample(int i) {
 
 	// construct the path of the sample to delete
@@ -306,32 +261,6 @@ void SamplePool::PurgeSample(int i) {
 	ev.type_=SPET_DELETE ;
 	NotifyObservers(&ev) ;
 } ;
-
-void SamplePool::unload(int i) {
-
-    // construct the path of the sample to delete
-
-	std::string wavPath="samples:" ;
-	wavPath+=names_[i] ;
-	Path path(wavPath.c_str()) ;
-
-	// shift all entries from deleted to end
-	for (int j=i;j<count_-1;j++) {
-		wav_[j]=wav_[j+1] ;
-		names_[j]=names_[j+1] ;
-	} ;
-	// decrease sample count
-	count_-- ;
-	wav_[count_]=0 ;
-	names_[count_]=0 ;
-
-	// now notify observers
-	SetChanged() ;
-	SamplePoolEvent ev ;
-	ev.index_=i ;
-	ev.type_=SPET_DELETE ;
-	NotifyObservers(&ev) ;
-}
 
 /*
   Returns an element of

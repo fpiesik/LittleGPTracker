@@ -182,7 +182,13 @@ void SDLAudioDriver::StopCapture() {
 // The worker queues count-in and song audio consecutively. Starting the player
 // here avoids both UI jitter and a second trip through the playback queue.
 void SDLAudioDriver::RenderBuffer() {
+    SDL_LockAudio();
+    bool requested = pendingRenders_ > 0;
+    SDL_UnlockAudio();
+    if (!requested)
+        return;
     SDL_LockMutex(recordMutex_);
+    int writePosition = poolQueuePosition_;
     if (SDL_AtomicGet(&recordingBeat) == -2)
         recordStart_ = 0;
     if (recordStart_ && countFrame_ < countLength_) {
@@ -219,6 +225,12 @@ void SDLAudioDriver::RenderBuffer() {
         }
         OnNewBufferNeeded();
     }
+    // Publish only after AddBuffer has finished copying both PCM and size.
+    SDL_LockAudio();
+    if (poolQueuePosition_ != writePosition)
+        ++readyBlocks_;
+    --pendingRenders_;
+    SDL_UnlockAudio();
     SDL_UnlockMutex(recordMutex_);
 }
 
@@ -389,21 +401,21 @@ void SDLAudioDriver::CloseDriver() {
 
 bool SDLAudioDriver::StartDriver() {
 
-    thread_ = new SDLAudioDriverThread(this);
-    thread_->Start();
-
-    short blank[4000];
-    SYS_MEMSET(blank, 0, 4000);
     bufferPos_ = 0;
     bufferSize_ = 0;
+    blockBytes_ = fragSize_;
+    readyBlocks_ = SDL_clamp(settings_.preBufferCount_, 0, SOUND_BUFFER_COUNT);
+    pendingRenders_ = readyBlocks_ == 0 ? 1 : 0;
 
-    for (int i = 0; i < settings_.preBufferCount_; i++) {
+    for (int i = 0; i < readyBlocks_; i++) {
         AddBuffer((short *)miniBlank_, fragSize_ / 4);
         MidiService::GetInstance()->AdvancePlayQueue();
     }
-    if (settings_.preBufferCount_ == 0) {
+    thread_ = new SDLAudioDriverThread(this);
+    if (pendingRenders_) {
         thread_->Notify();
     }
+    thread_->Start();
 
     SDL_PauseAudio(0);
     startTime_ = SDL_GetTicks();
@@ -433,25 +445,13 @@ void SDLAudioDriver::OnChunkDone(Uint8 *stream, int len) {
 
     while (bufferSize_ - bufferPos_ < len) {
 
-        // First move remaining bytes at the front
-        memmove(mainBuffer_, mainBuffer_ + bufferPos_,
-                bufferSize_ - bufferPos_);
-
-        // then get next queued buffer and copy data from it
-
-        if (pool_[poolPlayPosition_].buffer_ == 0) {
-            if (recordOutputStarted_ && SDL_AtomicGet(&recordingBeat) >= 0)
-                SDL_AtomicSet(&recordingBeat,
-                              -2); // Never save an unaligned take.
-            // Use fragSize_ instead of len! miniBlank_ is only allocated to
-            // fragSize_. Using len causes a buffer over-read if SDL requests a
-            // larger chunk.
-            SYS_MEMCPY(mainBuffer_ + bufferSize_ - bufferPos_, miniBlank_,
-                       fragSize_);
-            bufferSize_ = bufferSize_ - bufferPos_ + fragSize_;
-            bufferPos_ = 0;
-        } else {
+        if (readyBlocks_ > 0) {
+            memmove(mainBuffer_, mainBuffer_ + bufferPos_,
+                    bufferSize_ - bufferPos_);
             Sint64 tag = countTags_[poolPlayPosition_];
+            // The last count-in block can be truncated to the beat boundary.
+            if (tag <= 0 && pool_[poolPlayPosition_].size_ > 0)
+                blockBytes_ = pool_[poolPlayPosition_].size_;
             if (SDL_AtomicGet(&recordingBeat) >= 0) {
                 if (tag == 0 && captureDevice) {
                     recordOutputStarted_ = true;
@@ -489,24 +489,30 @@ void SDLAudioDriver::OnChunkDone(Uint8 *stream, int len) {
             SYS_FREE(pool_[poolPlayPosition_].buffer_);
 
             pool_[poolPlayPosition_].buffer_ = 0;
+        } else {
+            if (recordOutputStarted_ && SDL_AtomicGet(&recordingBeat) >= 0)
+                SDL_AtomicSet(&recordingBeat, -2);
+            break;
         }
-        // Tick the engine and flush MIDI for every logical audio block
-        // processed. This ensures consistent timing for application logic and
-        // MIDI output, even during underruns where silence is played.
+        --readyBlocks_;
+        poolPlayPosition_ = (poolPlayPosition_ + 1) % SOUND_BUFFER_COUNT;
         onAudioBufferTick();
         MidiService::GetInstance()->Flush();
-
-        // Advance poolPlayPosition_ and notify the thread after consuming
-        // a logical chunk, regardless of whether it was real data or silence.
-        poolPlayPosition_ = (poolPlayPosition_ + 1) % SOUND_BUFFER_COUNT;
-        if (thread_) {
-            thread_->Notify();
-        }
     }
-    // Now dump audio to the device
 
-    SYS_MEMCPY(stream, (short *)(mainBuffer_ + bufferPos_), len);
-    bufferPos_ += len;
+    int available = SDL_min(len, bufferSize_ - bufferPos_);
+    SYS_MEMCPY(stream, mainBuffer_ + bufferPos_, available);
+    SYS_MEMSET(stream + available, 0, len - available);
+    bufferPos_ += available;
+
+    // Cover at least one device period even when sequencer blocks are short.
+    int periodBlocks = (fragSize_ + blockBytes_ - 1) / blockBytes_;
+    int target = SDL_min(SDL_max(settings_.preBufferCount_, periodBlocks),
+                         SOUND_BUFFER_COUNT);
+    while (thread_ && readyBlocks_ + pendingRenders_ < target) {
+        ++pendingRenders_;
+        thread_->Notify();
+    }
 }
 
 int SDLAudioDriver::GetPlayedBufferPercentage() {

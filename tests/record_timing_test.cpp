@@ -47,16 +47,53 @@ static void startSong() { ++starts; }
 class TestSong : public I_Observer {
   public:
     SDLAudioDriver &driver;
-    int frames;
-    TestSong(SDLAudioDriver &d, int n) : driver(d), frames(n) {}
+    int frames, ticks;
+    TestSong(SDLAudioDriver &d, int n) : driver(d), frames(n), ticks(0) {}
     virtual void Update(Observable &, I_ObservableData *data) {
         if (static_cast<AudioDriver::Event *>(data)->type_ !=
-            AudioDriver::Event::ADET_BUFFERNEEDED)
+            AudioDriver::Event::ADET_BUFFERNEEDED) {
+            ++ticks;
             return;
+        }
         std::vector<short> pcm(frames * 2, starts ? 12345 : 0);
         driver.AddBuffer(&pcm[0], frames);
     }
 };
+
+static void runPlaybackStall(int preBuffers) {
+    TestProcess process;
+    SysProcessFactory::Install(&process);
+    AudioSettings settings;
+    settings.bufferSize_ = 256;
+    settings.preBufferCount_ = preBuffers;
+    settings.sampleRate_ = 44100;
+    SDLAudioDriver driver(settings);
+    assert(driver.Init());
+    assert(driver.Start());
+    TestSong song(driver, 192);
+    driver.AddObserver(song);
+    starts = 1;
+    short output[256 * 2];
+    const int depth = SDL_max(preBuffers, 2);
+    for (int i = 0; i < preBuffers + SOUND_BUFFER_COUNT + 1; ++i) {
+        driver.OnChunkDone(reinterpret_cast<Uint8 *>(output), sizeof(output));
+        for (unsigned j = 0; j < sizeof(output) / sizeof(short); ++j)
+            assert(output[j] == 0);
+        assert(process.semaphore.pending <= depth);
+    }
+    assert(song.ticks == preBuffers);
+    for (int i = 0; i < SOUND_BUFFER_COUNT * 2; ++i) {
+        process.Pump(driver);
+        driver.OnChunkDone(reinterpret_cast<Uint8 *>(output), sizeof(output));
+        // With no prebuffer the first render supplies only 192 frames.
+        for (int j = 0; j < 256 * 2; ++j)
+            assert(output[j] ==
+                   (preBuffers == 0 && i == 0 && j >= 192 * 2 ? 0 : 12345));
+    }
+    driver.RemoveObserver(song);
+    driver.Stop();
+    driver.Close();
+}
 
 static void run(int rate, int tempo, int callbackFrames, double latencyMs,
                 int countIn = 4,
@@ -157,8 +194,11 @@ static void run(int rate, int tempo, int callbackFrames, double latencyMs,
     starts = 0;
     driver.BeginRecording(tempo, 0, startSong);
     driver.StopCapture();
-    for (int i = 0; i < 4; ++i)
-        driver.RenderBuffer();
+    for (int i = 0; i < 4; ++i) {
+        driver.OnChunkDone(reinterpret_cast<Uint8 *>(&block[0]),
+                           callbackFrames * 4);
+        process.Pump(driver);
+    }
     assert(starts == 0 && driver.RecordingBeat() == -1);
     driver.BeginRecording(tempo, -1, startSong);
     assert(captureSize == 0 && captureWaiting && captureTarget == 0);
@@ -203,6 +243,8 @@ int main() {
     TestMidi midi;
     MidiService::Install(&midi);
     midi.Start();
+    runPlaybackStall(8);
+    runPlaybackStall(0);
     run(44100, 120, 1024, 75);
     run(44100, 137, 256, 0);
     run(48000, 300, 1024, -1);
