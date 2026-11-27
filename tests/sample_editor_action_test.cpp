@@ -28,6 +28,17 @@ int main() {
     assert(!action.Update(true, false, true, now++));
     assert(!action.Update(true, true, false, now++));
     assert(!action.Update(false, true, false, now++));
+    // Clearing with B+A cancels a pending action in either release order.
+    for (int releaseAFirst = 0; releaseAFirst < 2; ++releaseAFirst) {
+        SampleEditorAction clear;
+        assert(!clear.UpdateChord(false, true, 0, false, false, 0));
+        assert(!clear.UpdateChord(true, true, 64, true, false, 10));
+        assert(!clear.UpdateChord(true, false, 96, true, true, 20));
+        const unsigned short remaining = releaseAFirst ? 32 : 64;
+        assert(!clear.UpdateChord(!releaseAFirst, !releaseAFirst, remaining,
+                                  false, false, 30));
+        assert(!clear.UpdateChord(false, true, 0, false, false, 40));
+    }
     // A new, separate tap works again.
     assert(!action.Update(true, true, true, now++));
     assert(action.Update(false, true, false, now++));

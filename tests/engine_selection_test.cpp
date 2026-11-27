@@ -218,9 +218,11 @@ int main() {
     TestWindow window;
     {
         InstrumentView view(window, &data);
-        assert(!std::strcmp(Focused(view).GetString(), "Sampler"));
+        assert(Focused(view).GetID() == SIP_SAMPLE);
         CheckInstrumentShortcuts(view, data);
         CheckTableGestures(view);
+        view.ProcessButtonMask(EPBM_UP, true);
+        assert(!std::strcmp(Focused(view).GetString(), "Sampler"));
         int selectorY = view.GetFocus()->GetPosition()._y;
         IteratorPtr<UIField> fields(view.GetIterator());
         int highlighted = 0;
@@ -236,7 +238,7 @@ int main() {
         view.ProcessButtonMask(EPBM_A | EPBM_RIGHT, true);
         assert(bank->GetInstrument(0)->GetType() == IT_PLAITS);
         assert(!std::strcmp(Focused(view).GetString(), "Plaits"));
-        view.ProcessButtonMask(EPBM_DOWN, true);
+        view.OnFocus();
         assert(!std::strcmp(Focused(view).GetName(), "MODEL"));
         assert(view.GetFocus()->GetPosition()._y > selectorY);
         view.ProcessButtonMask(EPBM_A | EPBM_RIGHT, true);
@@ -261,6 +263,8 @@ int main() {
         // Simulate another view replacing the selected slot while hidden.
         assert(bank->SetType(0, IT_SAMPLE));
         view.OnFocus();
+        assert(Focused(view).GetID() == SIP_SAMPLE);
+        view.ProcessButtonMask(EPBM_UP, true);
         assert(!std::strcmp(Focused(view).GetString(), "Sampler"));
         CheckFieldBindings(view, *bank);
         data.currentInstrument_ = MAX_SAMPLEINSTRUMENT_COUNT;

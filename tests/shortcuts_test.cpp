@@ -81,6 +81,25 @@ int main() {
             assert(Resolve(startup, mask, pressed) == Legacy(mask, pressed));
             assert(Resolve(configured, mask, pressed) == Legacy(mask, pressed));
         }
+    // B is reserved; only the complete B+A chord clears editor fields.
+    for (unsigned mask = 0; mask < 1024; ++mask) {
+        const bool clear = mask == (32 | 64);
+        assert(defaults.Matches(Shortcuts::EditorClear, mask, true) == clear);
+        assert(configured.Matches(Shortcuts::EditorClear, mask, true) == clear);
+        assert(!defaults.Matches(Shortcuts::EditorClear, mask, false));
+        const bool back = mask == (128 | 1);
+        assert(defaults.Matches(Shortcuts::EditorBack, mask, true) == back);
+        assert(configured.Matches(Shortcuts::EditorBack, mask, true) == back);
+        assert(!defaults.Matches(Shortcuts::EditorBack, mask, false));
+    }
+    // An obsolete exit binding must not discard other custom bindings.
+    assert(Load(configured,
+                "<SHORTCUTS version='1'>"
+                "<BIND action='sample_editor.exit' keys='B' event='press'/>"
+                "<BIND action='sample_editor.clear' keys='L+A' event='press'/>"
+                "</SHORTCUTS>"));
+    assert(configured.Matches(Shortcuts::EditorClear, 16 | 64, true));
+    assert(!configured.Matches(Shortcuts::EditorClear, 32 | 64, true));
     assert(Load(configured,
                 "<SHORTCUTS version='1'><BIND action='groove.clear' "
                 "keys='L+A' exclude='B' event='press'/></SHORTCUTS>"));

@@ -48,6 +48,7 @@ public:
   int GetRenderMode();
   void Trigger();
 
+  enum { MIN_EDIT_TEMPO = 60, MAX_EDIT_TEMPO = 400 };
   static const unsigned int MAX_RENDER_MODE = 3;
   // I_Observer
   virtual void Update(Observable &o, I_ObservableData *d);

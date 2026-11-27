@@ -1,4 +1,24 @@
 Unreleased
+    Include marker creation, movement, deletion and Slice to edits in Sample
+    Editor Undo, restoring the instrument's slice positions as well.
+    Add R+Left to leave the Sample Editor, show Mark and Slice to in hex,
+    use coarse Slice to steps of 0x10, and make +N add configurable markers
+    with two-digit hexadecimal counts (for example, +02).
+    Connect waveform columns at every Selection zoom level to prevent visible
+    gaps; interpolate individual frames when enlarged beyond one pixel per frame.
+    Keep the Sample Editor column between adjacent rows and select the leftmost
+    parameter when crossing a blank row into another block.
+    Make Sample Editor +1 split the current selection at its midpoint.
+    Keep the Sample Editor Undo label visible when no process can be undone.
+    Keep B in the Sample Editor and use B+A to clear or reset the selected field.
+    Keep Pos visible beside Mark even when no movable slice marker is selected.
+    Swap Pos and Slice to in the Sample Editor, remove the shortcut legend, and
+    place Name and save actions on adjacent rows at the bottom.
+    Place the marker selector first in the Sample Editor slice row.
+    Focus the first engine parameter when opening the Instrument view.
+    Move straight between field rows with Up and Down in the Sample Editor.
+    Display and edit the song tempo beside Sel Beat in the Sample Editor.
+    Toggle song playback from the Sample Editor with R+START.
     Match the Sample Editor text size to Song view and combine the shortcut legend on one line.
     Add 1:1 waveform zoom to the Sample Editor and display the active zoom level.
     Move slice creation to the Sample Editor and allow waveform markers to be moved

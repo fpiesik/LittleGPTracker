@@ -208,8 +208,10 @@
     <BIND action="record.accept" keys="A" exclude="LEFT+DOWN+RIGHT+UP+L+B+R+START+SELECT" event="press" />
     <!-- Sample editor: tap arms on press and executes on a short, clean release. -->
     <BIND action="sample_editor.tap" keys="A" exclude="" event="press" />
-    <BIND action="sample_editor.exit" keys="B" exclude="LEFT+DOWN+RIGHT+UP+L+A+R+START+SELECT" event="press" />
+    <BIND action="sample_editor.back" keys="R+LEFT" exclude="DOWN+RIGHT+UP+L+B+A+START+SELECT" event="press" />
+    <BIND action="sample_editor.clear" keys="B+A" exclude="LEFT+DOWN+RIGHT+UP+L+R+START+SELECT" event="press" />
     <BIND action="sample_editor.preview" keys="START" exclude="LEFT+DOWN+RIGHT+UP+L+B+A+R+SELECT" event="press" />
+    <BIND action="sample_editor.play_song" keys="R+START" exclude="LEFT+DOWN+RIGHT+UP+L+B+A+SELECT" event="press" />
     <BIND action="sample_editor.zoom" keys="L" exclude="LEFT+DOWN+RIGHT+UP+B+A+R+START+SELECT" event="press" />
     <BIND action="sample_editor.edit_up" keys="A+UP" exclude="" event="press" />
     <BIND action="sample_editor.edit_down" keys="A+DOWN" exclude="" event="press" />

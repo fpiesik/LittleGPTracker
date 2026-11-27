@@ -24,8 +24,10 @@ class SampleEditorView : public View {
     void save(bool overwrite);
     void stopPreview();
     void preview();
+    void clearField();
     void text(int x, int y, const char *s, bool selected = false);
     SampleInstrument &instrument();
+    void saveUndo(bool withAudio);
     void applySliceEnds(std::vector<int> &ends);
     void addSliceMarker();
     void selectMarker(int marker);
@@ -36,10 +38,11 @@ class SampleEditorView : public View {
         SAMPLE_END,
         BEAT_START,
         BEAT_END,
-        SLICE_TO,
-        ADD_MARKER,
+        TEMPO,
         SELECT_MARKER,
         MOVE_MARKER,
+        SLICE_TO,
+        ADD_MARKER,
         PROCESS,
         UNDO,
         NAME,
@@ -49,6 +52,10 @@ class SampleEditorView : public View {
         FIELD_COUNT
     };
 
+    void drawField(Field field, int x, int y, const char *label);
+    void moveVertical(int direction);
+    GUIPoint fieldPositions_[FIELD_COUNT];
+
     struct WaveformColumn {
         int low, high;
     };
@@ -57,11 +64,11 @@ class SampleEditorView : public View {
     SampleEditBuffer buffer_, undoBuffer_;
     std::vector<int> sliceEnds_, undoSliceEnds_;
     enum { MANUAL_RANGE = -2, FULL_SAMPLE = -1 };
-    int sliceCount_, marker_, markerDigit_;
+    int sliceCount_, addMarkerCount_, marker_, markerDigit_;
     int undoFirst_, undoLast_, undoMarker_;
     enum Zoom { ZOOM_FULL, ZOOM_SELECTION, ZOOM_FRAME };
     Zoom zoom_, undoZoom_;
-    bool undoAvailable_, undoDirty_;
+    bool undoAvailable_, undoDirty_, undoAudio_;
     int first_, last_, row_, digit_, operation_, nameCursor_, sampleIndex_;
     bool dirty_;
     int displayedBpm_, beatDigit_;

@@ -182,8 +182,9 @@ ProjectView::ProjectView(GUIWindow &w,ViewData *data):FieldView(w,data) {
 	GUIPoint position=GetAnchor() ;
 	
 	Variable *v=project_->FindVariable(VAR_TEMPO) ;
-    UITempoField *f = new UITempoField(ACTION_TEMPO_CHANGED, position, *v,
-                                       "Tempo: %d [%2.2x]  ", 60, 400, 1, 10);
+    UITempoField *f = new UITempoField(
+        ACTION_TEMPO_CHANGED, position, *v, "Tempo: %d [%2.2x]  ",
+        Project::MIN_EDIT_TEMPO, Project::MAX_EDIT_TEMPO, 1, 10);
     T_SimpleList<UIField>::Insert(f) ;
 	f->AddObserver(*this) ;
 	tempoField_=f ;

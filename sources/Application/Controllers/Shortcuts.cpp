@@ -223,8 +223,11 @@ const DefaultBinding defaults[] = {
     {"record.down", "DOWN", "LEFT+RIGHT+UP+L+B+A+R+START+SELECT", true},
     {"record.accept", "A", "LEFT+DOWN+RIGHT+UP+L+B+R+START+SELECT", true},
     {"sample_editor.tap", "A", "", true},
-    {"sample_editor.exit", "B", "LEFT+DOWN+RIGHT+UP+L+A+R+START+SELECT", true},
+    {"sample_editor.clear", "B+A", "LEFT+DOWN+RIGHT+UP+L+R+START+SELECT", true},
+    {"sample_editor.back", "R+LEFT", "DOWN+RIGHT+UP+L+B+A+START+SELECT", true},
     {"sample_editor.preview", "START", "LEFT+DOWN+RIGHT+UP+L+B+A+R+SELECT",
+     true},
+    {"sample_editor.play_song", "R+START", "LEFT+DOWN+RIGHT+UP+L+B+A+SELECT",
      true},
     {"sample_editor.zoom", "L", "LEFT+DOWN+RIGHT+UP+B+A+R+START+SELECT", true},
     {"sample_editor.edit_up", "A+UP", "", true},
@@ -454,7 +457,9 @@ bool Shortcuts::Load(const TiXmlElement *root, std::string &error) {
          element = element->NextSiblingElement()) {
         const char *action = element->Attribute("action");
         // Let existing shortcut files keep their other bindings.
-        if (action && !std::strcmp(action, "instrument.print_fx") &&
+        if (action &&
+            (!std::strcmp(action, "instrument.print_fx") ||
+             !std::strcmp(action, "sample_editor.exit")) &&
             !std::strcmp(element->Value(), "BIND"))
             continue;
         int index = -1;

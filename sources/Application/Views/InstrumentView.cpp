@@ -121,15 +121,21 @@ void InstrumentView::onInstrumentChange() {
         break;
     } ;
 
-	SetFocus(T_SimpleList<UIField>::GetFirst()) ;
-	IteratorPtr<UIField> it2(T_SimpleList<UIField>::GetIterator()) ;
-	for (it2->Begin();!it2->IsDone();it2->Next()) {
-        UIIntVarField &field=(UIIntVarField &)it2->CurrentItem() ;
-        if (field.GetVariableID()==lastFocusID_) {
-            SetFocus(&field) ;
-            break ;
+    UIField *focus = 0;
+    IteratorPtr<UIField> fields(T_SimpleList<UIField>::GetIterator());
+    for (fields->Begin(); !fields->IsDone(); fields->Next()) {
+        UIField &field = fields->CurrentItem();
+        if (field.IsStatic())
+            continue;
+        const FourCC id = static_cast<UIIntVarField &>(field).GetVariableID();
+        if (id == lastFocusID_) {
+            focus = &field;
+            break;
         }
-    } ;
+        if (!focus && id != SIP_ENGINE)
+            focus = &field;
+    }
+    SetFocus(focus);
     // A parameter notification may already be iterating this observer list.
     if (changed)
         current_->AddObserver(*this);
@@ -295,11 +301,10 @@ void InstrumentView::fillMidiParameters() {
 
 	Variable *v=instrument->FindVariable(MIP_CHANNEL) ;
 	UIIntVarField* f1=new UIIntVarField(position,*v,"channel: %2.2d",0,0x0F,1,0x04,1) ;
-	T_SimpleList<UIField>::Insert(f1) ;
-	f1->SetFocus() ;
+    T_SimpleList<UIField>::Insert(f1);
 
-	position._y+=1;
-	v=instrument->FindVariable(MIP_VOLUME) ;
+    position._y += 1;
+    v=instrument->FindVariable(MIP_VOLUME) ;
 	f1=new UIIntVarField(position,*v,"volume: %2.2X",0,0xFF,1,0x10) ;
 	T_SimpleList<UIField>::Insert(f1) ;
 
@@ -400,7 +405,6 @@ void InstrumentView::ProcessButtonMask(unsigned short mask, bool pressed) {
         GetFocus() &&
         ((UIIntVarField *)GetFocus())->GetVariableID() == SIP_EDIT) {
         viewMode_ = VM_NORMAL;
-        lastFocusID_ = SIP_EDIT;
         ViewType type = VT_SAMPLE_EDITOR;
         ViewEvent event(VET_SWITCH_VIEW, &type);
         SetChanged();
@@ -545,7 +549,10 @@ void InstrumentView::DrawView() {
     drawMap() ;
 } ;
 
-void InstrumentView::OnFocus() { onInstrumentChange(); }
+void InstrumentView::OnFocus() {
+    lastFocusID_ = 0;
+    onInstrumentChange();
+}
 
 void InstrumentView::Update(Observable &o,I_ObservableData *d) {
 	onInstrumentChange() ;

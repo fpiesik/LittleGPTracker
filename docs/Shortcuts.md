@@ -27,6 +27,7 @@ assigned sampler or MIDI table, focus Table, hold L and press B (`begin_clone`),
 release B and press A while still holding L (`clone_table`). The instrument
 now points to the copy. The four direction bindings move focus. The four
 `edit_*` bindings adjust the focused parameter (A plus a direction by default).
+Opening Instrument focuses Sample for Sampler, Model for Plaits, or Channel for MIDI.
 On the Engine row, hold `engine_modifier` (A) and use the navigation bindings
 to change engines. `clear_sample` purges the focused sampler instrument on its
 Sample row. `clear_table` clears the table assignment. Both default to B+A.
@@ -501,10 +502,22 @@ When changing a chord, remove its new required buttons from `exclude`.
 
 ## Sample editor
 
-The twelve `sample_editor.*` bindings apply inside the waveform editor.
-B returns to Instrument, START previews or stops, and L toggles zoom. DOWN/RIGHT and UP/LEFT
-move between rows. The four `edit_*` bindings (A plus a direction) adjust the
-selection digits, operation or filename according to the current row.
+The `sample_editor.*` bindings apply inside the waveform editor.
+B alone does nothing; R+LEFT (`sample_editor.back`) or the Exit field returns
+to Instrument, asking before discarding unsaved edits.
+B+A (`sample_editor.clear`) clears or resets the focused field, as described
+in [SampleEditor.md](SampleEditor.md). The former `sample_editor.exit` binding
+is ignored when loading older shortcut files.
+START toggles sample preview, and L cycles zoom.
+In Song mode, R+START toggles playback across all song tracks through
+`sample_editor.play_song`. UP/DOWN keeps the column between adjacent rows
+and selects the leftmost field when crossing a blank row into another block.
+LEFT/RIGHT steps between individual fields.
+The four `edit_*` bindings (A plus a direction) adjust the focused value.
+Slice to and +N use hexadecimal values: A+LEFT/RIGHT changes by 1 and
+A+UP/DOWN changes by `10` hex (16 decimal). Mark numbers are also hexadecimal.
+On the `@BPM` field beside Sel Beat, Left/Right changes the song tempo by
+1 BPM and Up/Down by 10 BPM while holding A.
 
 The `tap` binding arms on press. Process, Undo, Save As, Overwrite and Exit
 execute on the final release of an isolated tap within `SHORT_PRESS_MS`.

@@ -1,8 +1,11 @@
 # Sample editor
 
 These are the default controls. Edit the `sample_editor.*` entries in `shortcuts.xml` and restart LGPT to change them.
-The bottom row shows the current bindings for running an action, previewing,
-and zooming. Long chords use arrows or `S` for START and `s` for SELECT.
+The slice row is ordered **Mark**, **Pos**, **Slice to:**, **+01**.
+**Pos** remains visible beside **Mark** and shows `--------` when no movable
+marker is selected.
+**Name** and the save actions occupy the last two rows, with no blank row
+between them. Shortcut bindings are documented here; the editor has no legend.
 
 
 In the instrument view, select **Edit** beside **sample:** and press A to open
@@ -10,8 +13,9 @@ the full-page Sample Editor.
 The editor works on a private copy of the loaded mono/stereo WAV sample.
 SoundFont instruments are not supported.
 
-- Arrows select Start and End in each selection row, then the slice, process and
-  save fields.
+- Up/Down keeps the column when moving between adjacent rows (for example,
+  Sel Samp End to Sel Beat End). Across a blank row, it selects the leftmost
+  field of the next block. Left/Right steps between individual fields in order.
 - On Start/End under **Sel Samp**, hold A and use Left/Right to choose a
   hexadecimal digit. A+Up/Down changes that digit's value. The rightmost digit
   moves exactly one sample frame (both channels together for stereo).
@@ -19,16 +23,27 @@ SoundFont instruments are not supported.
   tracker tempo. At 120 BPM, `0001.5000` is 0.75 seconds from the sample start.
   A+Left/Right selects a digit, skipping the decimal point. A+Up/Down changes
   its value by one step. The smallest possible movement is one source frame.
-- **Slice to:** sits below the selection rows. Use A+Left/Right to set the
-  slice count, then tap A to divide the full sample into evenly spaced slices.
-  Tap A again to regenerate the markers. A count of 1 disables slicing.
-- Tap A on **+1** to add a marker halfway between the last marker and the
-  end of the sample. The first marker goes halfway through the sample.
-  Existing markers stay in place. Each side of the new marker needs at least
-  one sample frame.
+- Select **@BPM** at the right of **Sel Beat** to edit the song tempo.
+  A+Left/Right changes the tempo by 1 BPM and A+Up/Down by 10 BPM, within
+  60–400 BPM. The beat values update immediately and keep their sample frames.
+  Save the project to keep the new tempo.
+- **Slice to:** displays the slice count in hexadecimal (`01`–`FF`).
+  A+Left/Right changes it by 1; A+Up/Down changes the second digit from the
+  right, by `10` hex (16 decimal). Tap A to divide the full sample into evenly
+  spaced slices. Tap A again to regenerate the markers. A count of 1 disables
+  slicing.
+- **+N** adds N evenly spaced markers within the current selection, making
+  N+1 parts. It starts at **+01**, which splits at the midpoint. A+Left/Right
+  changes N by 1 and A+Up/Down by `10` hex; N uses two hexadecimal digits
+  with a leading zero when needed (for example, **+02**).
+  Tap A to insert the markers. This works for selected slices and manual
+  selections. Existing markers stay in place and are not duplicated. Each
+  part needs at least one sample frame. If the slice limit would be exceeded,
+  no markers are added. The first newly added marker is selected afterward.
 - Each marker above the waveform marks the start of the next slice. On
-  **Mark**, use A+Left/Right to step by one entry or A+Up/Down to step by four.
-  **Mark ---** selects the full sample. **Mark 000** selects from the sample
+  **Mark**, before **Pos**, use A+Left/Right to step by one entry or
+  A+Up/Down to step by four. Marker numbers are hexadecimal.
+  **Mark ---** selects the full sample. **Mark 00** selects from the sample
   start to the first marker. Other entries select from their marker to the
   next marker or the sample end. **Mark MAN** indicates a manually adjusted
   range. On **Pos**, use A+Left/Right
@@ -38,7 +53,7 @@ SoundFont instruments are not supported.
   project. If the WAV has unsaved edits, use **Save As** or **Overwrite** to
   apply its updated slice positions. Crop and Delete shift the markers with
   the remaining audio. Undo restores the marker positions from before the last
-  process.
+  process or marker edit.
 - Start is inclusive; End is exclusive. The initial selection is the full sample.
 - L cycles through the full waveform, the selected region and 1:1 zoom. The
   current zoom is shown at the top right. At 1:1, each sample frame occupies
@@ -46,6 +61,9 @@ SoundFont instruments are not supported.
   the selection start and shifts left
   near the sample end. Older display backends use one character column per
   frame at 1:1. Stereo channels share the waveform envelope.
+  Selection zoom connects adjacent waveform columns at every scale to prevent
+  visible gaps, retaining each column's amplitude extrema. Once there are fewer
+  frames than display columns, samples are interpolated linearly across the width.
 - The horizontal center line marks zero amplitude. Below the zoom label, the
   first visible frame is shown as 16-bit hexadecimal PCM. Stereo samples
   show the left and right values.
@@ -53,19 +71,34 @@ SoundFont instruments are not supported.
   follows the preview in both waveform views and disappears when it stops.
   START stops an active preview or starts it again after it ends.
   Preview uses the existing prelisten volume setting.
+- In Song mode, hold R and press START to start or stop song playback across
+  all tracks. Playback starts from the current song and chain position.
 - On Process, A+Left/Right chooses a command; a separate short A press and release executes it.
   Holding A or changing a value/function with A held never executes an action.
 - Undo is selectable to the right of Process. A press and release restores the
-  last successful process, including selection, zoom and unsaved-change state.
+  last successful process or marker edit, including selection, zoom and
+  unsaved-change state. Marker edits include +N, moving Pos, deleting a marker,
+  and creating or clearing slices with Slice to. Undo also restores the
+  instrument's markers when the edit applied immediately to the instrument.
   It has one level; a successful save clears it.
+  The label remains visible as **Undo --** when unavailable. An unsuccessful
+  edit or one that leaves the markers unchanged keeps the existing undo step.
 - On Name, A+Left/Right moves the character cursor, A+Up/Down changes the character.
+  The current character is highlighted within the name.
   Names have up to 16 characters; `.wav` is added automatically.
 - A on Save As writes a new file into the project's sample directory and assigns
   it to the current instrument. Existing filenames are refused.
 - A on Overwrite asks for confirmation, replaces the source file, and refreshes
   every instrument using it. Saving stops song playback and resets the affected
   instruments' start/loop boundaries to the new full sample.
-- B or Exit returns to the instrument view, asking before discarding unsaved edits.
+- B alone does nothing. R+Left (`sample_editor.back`) or a short A tap on Exit
+  returns to the instrument view, asking before discarding unsaved edits.
+- B+A (`sample_editor.clear`) clears or resets the focused field: Start to 0,
+  End to the sample end (for both samples and beats), tempo to the project
+  default (138 BPM), Mark to the full sample, Slice to to 1 (removing all
+  markers), and Process to Crop. On Pos it deletes the selected marker; on
+  Name it clears the entire name; on +N it resets N to 1. Action fields
+  (Undo, Save As, Overwrite, Exit) do nothing with B+A. Releasing the chord never runs an action.
 
 Crop keeps the selection. Delete removes it and joins the remaining audio;
 removing the entire sample is refused (use Silence instead). Normalize scales
@@ -99,7 +132,7 @@ that UI/audio behavior works on a device.
 
 `<SHORT_PRESS_MS value="250" />` in `config.xml` is the general short-press setting.
 The sample editor uses it as the maximum A tap duration in milliseconds for
-Slice to, +1, Process, Undo, Save As, Overwrite and Exit.
+Slice to, +N, Process, Undo, Save As, Overwrite and Exit.
 The default is 250 ms. Valid values are 1–2000; missing or invalid values use
 the default. A release at the limit still counts as a tap. Holding longer does
 nothing, and A+arrow combinations never execute an action. Restart LGPT after
