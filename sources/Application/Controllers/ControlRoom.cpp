@@ -74,44 +74,50 @@ bool ControlRoom::Attach(const char *nodeUrl,const char *controllerUrl) {
 	return true ;
 } ;
 
-bool ControlRoom::LoadMapping(const char *mappingFile) {
+namespace {
+void LoadMappings(ControlRoom &room, TiXmlElement *parent) {
+    for (TiXmlElement *element = parent->FirstChildElement(); element;
+         element = element->NextSiblingElement()) {
+        const char *src = element->Attribute("src");
+        const char *dst = element->Attribute("dst");
+        if (src && dst) {
+            room.Attach(dst, src);
+        }
+    }
+}
+} // namespace
 
-	Path path(mappingFile) ;
-	TiXmlDocument document(path.GetPath());
-	bool loadOkay = document.LoadFile();
-	if (!loadOkay) {
-		Trace::Log("MAPPING","No (bad?) mapping file (%s)",mappingFile) ;
-		return false ;
-	}
+bool ControlRoom::LoadMapping(const char *mappingFile, const char *profile) {
+    Path path(mappingFile);
+    TiXmlDocument document(path.GetPath());
+    if (!document.LoadFile()) {
+        Trace::Log("MAPPING", "No (bad?) mapping file (%s)", mappingFile);
+        return false;
+    }
 
-	// Check first node is CONFIG/ GPCONFIG
+    TiXmlElement *root = document.FirstChildElement("MAPPINGS");
+    if (!root) {
+        Trace::Error("No master node for mappings");
+        return false;
+    }
 
-	TiXmlNode* rootnode = 0;
+    // Direct entries remain active, including in legacy mapping files.
+    LoadMappings(*this, root);
+    if (!profile || !*profile) {
+        return true;
+    }
 
-	rootnode = document.FirstChild( "MAPPINGS" );
+    for (TiXmlElement *element = root->FirstChildElement("PROFILE"); element;
+         element = element->NextSiblingElement("PROFILE")) {
+        const char *name = element->Attribute("name");
+        if (name && std::string(name) == profile) {
+            LoadMappings(*this, element);
+            Trace::Log("MAPPING", "Loaded profile '%s'", profile);
+            return true;
+        }
+    }
 
-	if (!rootnode)  {
-		Trace::Error("No master node for mappings") ;
-		return false ;
-	}
-
-	TiXmlElement *rootelement = rootnode->ToElement();
-	TiXmlNode *node = rootelement->FirstChildElement() ;
-
-	// Loop on all children
-
-	if (node) {
-		TiXmlElement *element = node->ToElement();
-		while (element) {
-			const char *elem=element->Value() ; // sould be mapping but we don't really care
-			const char *src=element->Attribute("src") ;
-			const char *dst=element->Attribute("dst") ;
-			if ((src)&&(dst)) {
-				Attach(dst,src) ;
-			}
-			element = element->NextSiblingElement(); 
-		}
-	}
-
-	return true ;
-} ;
+    Trace::Log("MAPPING", "Unknown profile '%s'; only direct mappings loaded",
+               profile);
+    return false;
+}

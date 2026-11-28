@@ -51,8 +51,9 @@ bool Application::Init(GUICreateWindowParams &params) {
   audio->Init() ;
 	CommandDispatcher::GetInstance()->Init() ;
   initMidiInput();
-	ControlRoom::GetInstance()->LoadMapping("bin:mapping.xml") ;
-	return true ;
+  ControlRoom::GetInstance()->LoadMapping(
+      "bin:mapping.xml", Config::GetInstance()->GetValue("MAPPING_PROFILE"));
+  return true;
 } ;
 
 GUIWindow *Application::GetWindow() {

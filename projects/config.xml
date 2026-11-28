@@ -1,4 +1,5 @@
 <CONFIG>
+    <MAPPING_PROFILE value="rpiStudio" /> <!-- selects a profile from mapping.xml -->
     <RECORD_LATENCY_MS value="AUTO" /> <!-- input/output latency; replace AUTO with measured milliseconds -->
     <SHORT_PRESS_MS value="250" /> <!-- maximum short press duration in milliseconds -->
     <WIDESCREEN value="YES" />

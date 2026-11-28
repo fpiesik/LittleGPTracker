@@ -2,6 +2,43 @@ I realized people are getting confused with the mapping file so I'll try to make
 
 First of all, the mapping file is NOT a replacement for key configuration in the config.xml file. If you want to change the default mapping of keys, use the config.xml (see the wiki for that). The mapping file is intended to augment/add control ON TOP of the existing basic configuration.
 
+# Per-computer profiles
+
+A shared `mapping.xml` can contain one profile per computer. Each profile may
+include mappings for multiple controllers, such as the uConsole's internal
+controller and an external F710. Select the profile locally in `config.xml`:
+
+```xml
+<MAPPING_PROFILE value="uconsole" />
+```
+
+For example (abbreviated to one button per controller):
+
+```xml
+<MAPPINGS>
+    <!-- Direct mappings are always active. -->
+    <MAP src="key:0:up" dst="/event/up" />
+    <PROFILE name="uconsole">
+        <MAP src="but:0:0" dst="/event/a" />
+        <MAP src="but:1:1" dst="/event/a" />
+    </PROFILE>
+    <PROFILE name="rechner2">
+        <MAP src="but:0:1" dst="/event/a" />
+    </PROFILE>
+</MAPPINGS>
+```
+
+Only the selected profile is loaded, together with the direct mappings.
+Profile names are case-sensitive. With no selection (or an empty value), only
+direct mappings are loaded; existing files without profiles keep working.
+An unknown profile is logged and only direct mappings remain active.
+
+The supplied `projects/mapping.xml` keeps the internal uConsole controller and
+F710 together in `uconsole`. `rechner2` is an empty placeholder: add that
+computer's mappings before selecting it in its local `config.xml`.
+Joystick numbers still depend on device discovery order. Connect the F710
+before starting LGPT and check the numbers with `DUMPEVENT=YES`.
+
 # Mapping a Joystick
 
 The idea here is to add control of the application through a joystick, making the original key combos from the config file still available.
