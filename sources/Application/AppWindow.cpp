@@ -18,6 +18,7 @@
 #include "UIFramework/Interfaces/I_GUIWindowFactory.h"
 #include "UIFramework/Interfaces/I_GUIWindowImp.h"
 #include "Views/UIController.h"
+#include <algorithm>
 #include <string.h>
 
 #if defined(PLATFORM_X64)
@@ -197,6 +198,7 @@ void AppWindow::Clear(bool all) {
     memset(_charScreen, ' ', SCREEN_CELLS);
     memset(_charScreenProp, 0, SCREEN_CELLS);
     if (all) {
+        drawnPixelRects_.clear();
         memset(_preScreen, ' ', SCREEN_CELLS);
         memset(_preScreenProp, 0, SCREEN_CELLS);
     };
@@ -300,7 +302,21 @@ void AppWindow::Flush() {
     pos._x = 0;
     pos._y = 0;
 
-    int count = 0;
+    const bool graphicsChanged = drawnPixelRects_ != pixelRects_;
+    if (graphicsChanged) {
+        // Restore the text cells underneath the previous waveform.
+        for (size_t i = 0; i < drawnPixelRects_.size(); ++i) {
+            const GUIRect &r = drawnPixelRects_[i].rect;
+            for (int y = r.Top() / charHeight_;
+                 y <= (r.Bottom() - 1) / charHeight_; ++y)
+                for (int x = r.Left() / charWidth_;
+                     x <= (r.Right() - 1) / charWidth_; ++x)
+                    if (x >= 0 && x < SCREEN_COLUMNS && y >= 0 && y < 30)
+                        _preScreenProp[y * SCREEN_COLUMNS + x] = 0xff;
+        }
+    }
+    int dirtyTop = SCREEN_ROWS * charHeight_;
+    int dirtyBottom = 0;
 
     unsigned char *current = _charScreen;
     unsigned char *previous = _preScreen;
@@ -395,7 +411,10 @@ void AppWindow::Flush() {
                                 drawPos._y + charHeight_);
                     GUIWindow::ClearRect(gap);
                 }
-                count++;
+                dirtyTop = std::min(dirtyTop, int(drawPos._y) -
+                                                  props.extendBackgroundTop1_);
+                dirtyBottom =
+                    std::max(dirtyBottom, int(drawPos._y) + charHeight_);
 #ifndef _LGPT_NO_SCREEN_CACHE_
             }
 #endif
@@ -409,26 +428,23 @@ void AppWindow::Flush() {
         pos._x = 0;
     }
     for (size_t i = 0; i < pixelRects_.size(); ++i) {
+        GUIRect rect = pixelRects_[i].rect;
+        if (!graphicsChanged) {
+            rect._topLeft._y = std::max(rect.Top(), dirtyTop);
+            rect._bottomRight._y = std::min(rect.Bottom(), dirtyBottom);
+            if (rect.Top() >= rect.Bottom())
+                continue;
+        }
         GUIWindow::SetColor(pixelRects_[i].color);
-        GetImpWindow()->DrawRect(pixelRects_[i].rect);
+        GetImpWindow()->DrawRect(rect);
     }
+    if (graphicsChanged)
+        drawnPixelRects_ = pixelRects_;
     long flushEnd = System::GetInstance()->GetClock();
     GUIWindow::Flush();
     Unlock();
     memcpy(_preScreen, _charScreen, SCREEN_CELLS);
     memcpy(_preScreenProp, _charScreenProp, SCREEN_CELLS);
-    // Redraw cells under graphics even when their text is unchanged. This
-    // erases old waveform pixels after edits, modal dialogs, and leaving the
-    // editor.
-    for (size_t i = 0; i < pixelRects_.size(); ++i) {
-        const GUIRect &r = pixelRects_[i].rect;
-        for (int y = r.Top() / charHeight_; y <= (r.Bottom() - 1) / charHeight_;
-             ++y)
-            for (int x = r.Left() / charWidth_;
-                 x <= (r.Right() - 1) / charWidth_; ++x)
-                if (x >= 0 && x < SCREEN_COLUMNS && y >= 0 && y < 30)
-                    _preScreenProp[y * SCREEN_COLUMNS + x] = 0xff;
-    }
 };
 
 void AppWindow::LoadProject(const Path &p) {

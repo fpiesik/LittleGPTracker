@@ -1,4 +1,5 @@
 Unreleased
+    Avoid repeated fullscreen updates while the Sample Editor waveform is idle.
     Select per-computer controller profiles in mapping.xml with MAPPING_PROFILE
     in config.xml, while keeping direct mappings active for all profiles.
     Include marker creation, movement, deletion and Slice to edits in Sample

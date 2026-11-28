@@ -519,10 +519,9 @@ GUIRect SDLGUIWindowImp::GetRect() {
 // Pushback a SDL event to specify screen has to be redrawn.
 
 void SDLGUIWindowImp::Invalidate() {
-    // Todo: SL: Haven't found a good replacement here yet
-    SDL_Event event;
-    event.type = SDL_WINDOWEVENT;
-    event.window.event = SDL_WINDOWEVENT_EXPOSED;
+    SDL_Event event = {};
+    // A logical update can reuse the window contents. A native expose cannot.
+    event.type = SDL_USEREVENT;
     SDL_PushEvent(&event);
 }
 
@@ -621,6 +620,7 @@ void SDLGUIWindowImp::Flush() {
 }
 
 void SDLGUIWindowImp::ProcessExpose() {
+    updateCount_ = MAX_OVERLAYS;
     // Expose and resize events will cause a new surface to be needed.
     if (!scaleToHeight_)
         surface_ = SDL_GetWindowSurface(window_);
@@ -642,6 +642,10 @@ void SDLGUIWindowImp::PushEvent(GUIEvent &event) {
 
 void SDLGUIWindowImp::ProcessUserEvent(SDL_Event &event) {
     GUIEvent *guiEvent = (GUIEvent *)event.user.data1;
+    if (!guiEvent) {
+        _window->Update();
+        return;
+    }
     _window->DispatchEvent(*guiEvent);
     delete (guiEvent);
 }

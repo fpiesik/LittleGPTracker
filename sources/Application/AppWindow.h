@@ -91,8 +91,15 @@ class AppWindow : public GUIWindow, I_Observer, Status {
         GUIRect rect;
         GUIColor color;
         PixelRect(const GUIRect &r, const GUIColor &c) : rect(r), color(c) {}
+        bool operator==(const PixelRect &other) const {
+            return rect._topLeft == other.rect._topLeft &&
+                   rect._bottomRight == other.rect._bottomRight &&
+                   color._r == other.color._r && color._g == other.color._g &&
+                   color._b == other.color._b;
+        }
     };
     std::vector<PixelRect> pixelRects_;
+    std::vector<PixelRect> drawnPixelRects_;
     View *_currentView;
     ViewData *_viewData;
     SongView *_songView;

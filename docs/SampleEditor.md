@@ -125,7 +125,10 @@ g++ -std=gnu++03 -Wall -Isources tests/sample_editor_action_test.cpp -o /tmp/sam
 
 Before a PR, manually exercise navigation, preview, every command, Save As,
 Overwrite (including two instruments sharing one sample), and discard on actual
-hardware. Record hardware and OS. Compilation and PCM tests do not establish
+hardware. In fullscreen at 1920×1080, move rapidly between fields and rows
+with preview stopped, then start preview and check that the cursor moves
+without leaving a trail. Resize or toggle fullscreen with the waveform visible.
+Record hardware and OS. Compilation and PCM tests do not establish
 that UI/audio behavior works on a device.
 
 ## Short A press duration
