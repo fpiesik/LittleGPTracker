@@ -58,7 +58,7 @@ void AudioOutDriver::Trigger() {
     SDLAudioDriver::MixMetronome(mixBuffer_, sampleCount_, sync->GetTempo(),
                                  sync->MajorSlice() &&
                                      sync->GetBeatCount() % 4 == 0,
-                                 Player::GetInstance()->IsRunning());
+                                 Player::GetInstance()->IsPlaying());
 #endif
     driver_->AddBuffer(mixBuffer_, sampleCount_);
 }

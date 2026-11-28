@@ -689,7 +689,8 @@ Project > Record Options provides these settings:
 - **Channels**: Mono (default) or Stereo for subsequent takes.
 - **Metronome**: `off`, `record` (default), or `play and rec`. The click sounds
   during count-in and recording in `record` mode, and also during normal
-  playback in `play and rec` mode. `off` silences the click, including count-in.
+  playback in `play and rec` mode. Single-note audition does not trigger the
+  metronome. `off` silences the click, including count-in.
   The click is added only to device playback; exported mixes do not include it.
 - **Metronome volume**: 0–100% in steps of 10 (default 100%, the original
   click level). Applies to count-in and playback; 0% silences the click.

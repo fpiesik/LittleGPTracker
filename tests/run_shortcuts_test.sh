@@ -22,7 +22,7 @@ for test_name in shortcuts mixer_shortcuts fx_shortcuts table_shortcuts chain_sh
         link_flags+=(-Wl,--wrap=_ZN6Player17OnSongStartButtonEjjbb)
     fi
     if [[ $test_name == table_shortcuts ]]; then
-        link_flags+=(-Wl,--wrap=_ZN6Player4StopEv
+        link_flags+=(-Wl,--wrap=_ZN6Player4StopEv,--wrap=_ZN6Player9IsRunningEv
                     -Wl,--wrap=_ZN4View7DoModalEP9ModalViewPFvRS_RS0_E
                     -Wl,--wrap=_ZN6Player14StartStreamingERK4Path,--wrap=_ZN6Player13StopStreamingEv
                     -Wl,--wrap=_ZN10SamplePool12ImportSampleER4Path)

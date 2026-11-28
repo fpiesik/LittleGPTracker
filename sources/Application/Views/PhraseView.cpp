@@ -1080,7 +1080,7 @@ void PhraseView::processNormalButtonMask(unsigned short mask) {
     if ((col_ == 0 || col_ == 2) &&
         keys.Matches(Shortcuts::PhraseAudition, mask, true)) {
         Player *player = Player::GetInstance();
-        if (!player->IsRunning())
+        if (!player->IsRunning() || viewData_->playMode_ == PM_AUDITION)
             player->OnStartButton(PM_AUDITION, viewData_->songX_, false,
                                   viewData_->chainRow_);
     }

@@ -62,6 +62,10 @@ static bool Load(Shortcuts &shortcuts, const char *xml) {
 
 // Capture playback and modal-opening requests without audio or a real GUI.
 static int playCalls, modalCalls, auditionCalls, stopCalls;
+static bool playerRunning;
+extern "C" bool __wrap__ZN6Player9IsRunningEv(Player *) {
+    return playerRunning;
+}
 extern "C" void __wrap__ZN6Player4StopEv(Player *) { ++stopCalls; }
 static bool playFromStart;
 extern "C" void
@@ -426,6 +430,15 @@ static void CheckPhraseEdits(TestWindow &window, ViewData &data,
     assert(auditionCalls == 0);
     view.ProcessButtonMask(preview, true);
     assert(auditionCalls == 1);
+    data.playMode_ = PM_AUDITION;
+    playerRunning = true;
+    view.ProcessButtonMask(preview, false);
+    view.ProcessButtonMask(preview, true);
+    assert(auditionCalls == 2);
+    data.playMode_ = PM_PHRASE;
+    view.ProcessButtonMask(preview, true);
+    assert(auditionCalls == 2); // Audition must not interrupt playback.
+    playerRunning = false;
     data.playMode_ = PM_AUDITION;
     view.ProcessButtonMask(modifier, true);
     assert(stopCalls == 0);

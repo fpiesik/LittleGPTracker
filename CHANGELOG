@@ -1,4 +1,6 @@
 Unreleased
+    Retrigger single-note audition on repeated A presses in the Phrase view.
+    Keep the metronome silent during single-note audition in play and rec mode.
     Avoid repeated fullscreen updates while the Sample Editor waveform is idle.
     Select per-computer controller profiles in mapping.xml with MAPPING_PROFILE
     in config.xml, while keeping direct mappings active for all profiles.

@@ -86,6 +86,7 @@ command columns Left/Right cycles commands, and `command_picker_up/down`
 opens the picker. The four `selection_edit_*` bindings adjust selected notes,
 velocities and instruments. All default to A plus the corresponding direction.
 `audition` (A) previews the note or instrument on press while stopped.
+Pressing it again retriggers the preview, without interrupting normal playback.
 `audition_hold` (A) keeps preview active through subsequent button presses.
 In Phrase, B+A cuts at the cursor. Cutting a note also takes its velocity and
 instrument. Cutting a command also takes its parameter. L+A pastes, wrapping

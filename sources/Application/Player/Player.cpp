@@ -396,6 +396,8 @@ void Player::OnSongStartButton(unsigned int from,unsigned int to,bool requestSto
 
 bool Player::IsRunning() { return isRunning_; }
 
+bool Player::IsPlaying() { return isRunning_ && mode_ != PM_AUDITION; }
+
 bool Player::Clipped() { return mixer_->Clipped(); }
 
 bool Player::isPlayable(int row, int col, int chainPos) {

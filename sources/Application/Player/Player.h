@@ -68,6 +68,8 @@ public:
     void OnSongStartButton(unsigned int from,unsigned int to,bool requestStop,bool forceImmediate) ;
 
     bool IsRunning();
+    // Sequenced playback, excluding single-note audition.
+    bool IsPlaying();
     bool Clipped() ;
 
     void ProcessCommands();

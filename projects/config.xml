@@ -8,6 +8,7 @@
     <AUTO_LOAD_LAST value="YES"/> <!-- change to disable auto loading -->
     <SCREENMULT value="4"/> <!-- increase screen size -->
     <SAMPLELIB value="/home/frank/Samples/" />
+    <ROOTFOLDER value="/home/frank/p12Songs/" /> <!-- song/project directory -->
     <KEY_UP value="key:0:up" />
     <KEY_DOWN value="key:0:down" />
     <KEY_LEFT value="key:0:left" />
