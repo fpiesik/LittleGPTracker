@@ -7,7 +7,9 @@
 #include "Application/Player/SyncMaster.h"
 #include "ModalDialogs/MessageBox.h"
 #include "Services/Audio/Audio.h"
+#include "UIFramework/BasicDatas/FontConfig.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -43,7 +45,8 @@ static int wholeBeatDigits(long long units) {
 }
 
 SampleEditorView::SampleEditorView(GUIWindow &window, ViewData *data)
-    : View(window, data), previewProgress_(-1) {}
+    : View(window, data), previewFirst_(0), previewLast_(0),
+      previewProgress_(-1) {}
 
 SampleInstrument &SampleEditorView::instrument() {
     return static_cast<SampleInstrument &>(
@@ -53,11 +56,13 @@ SampleInstrument &SampleEditorView::instrument() {
 
 void SampleEditorView::OnFocus() {
     waveform_.clear();
+    waveformFrom_ = waveformTo_ = -1;
     sliceEnds_.clear();
     undoSliceEnds_.clear();
     sliceCount_ = addMarkerCount_ = 1;
     marker_ = FULL_SAMPLE;
     markerDigit_ = 0;
+    loopDigit_ = 0;
     beatDigit_ = 4; // Start on whole beats.
     displayedBpm_ = 0;
     action_ =
@@ -116,6 +121,55 @@ void SampleEditorView::text(int x, int y, const char *s, bool selected) {
     DrawString(x, y, s, p);
 }
 
+void SampleEditorView::drawDigit(int x, int y, char value) {
+    GUITextProperties props;
+    props.invert_ = true;
+    SetColor(CD_NORMAL);
+    const char digit[] = {value, 0};
+    DrawString(x, y, digit, props);
+}
+
+int SampleEditorView::selectedFrame() {
+    int frame = first_;
+    if (row_ == SAMPLE_END || row_ == BEAT_END)
+        frame = last_;
+    else if (row_ == LOOP_START || row_ == LOOP_END)
+        frame = instrument()
+                    .FindVariable(row_ == LOOP_START ? SIP_LOOPSTART : SIP_END)
+                    ->GetInt();
+    else if ((row_ == SELECT_MARKER || row_ == MOVE_MARKER) && marker_ > 0)
+        frame = sliceEnds_[marker_ - 1];
+    return std::max(0, std::min(buffer_.GetSize(-1), frame));
+}
+
+void SampleEditorView::drawLoopMarker(int x, int y, char label, bool selected) {
+    AppWindow &window = static_cast<AppWindow &>(w_);
+    if (!window.SupportsPixelRects()) {
+        const char value[] = {label, 0};
+        text(x, y, value, selected);
+        return;
+    }
+    const int charWidth = AppWindow::GetCharWidth();
+    const int charHeight = AppWindow::GetCharHeight();
+    const int width = std::max(1, charWidth * 3 / 4);
+    const int height = std::max(1, charHeight * 3 / 4);
+    // Reduce the active font, retaining thin strokes and leaving space below.
+    for (int row = 0; row < height; ++row)
+        for (int column = 0; column < width; ++column) {
+            bool ink = false;
+            for (int sy = row * 8 / height; sy < (row + 1) * 8 / height; ++sy)
+                for (int sx = column * 8 / width; sx < (column + 1) * 8 / width;
+                     ++sx)
+                    ink = ink || !font[sy * FONT_WIDTH + label * 8 + sx];
+            if (ink) {
+                const int px = x * charWidth + column;
+                const int py = y * charHeight + row;
+                window.AddPixelRect(GUIRect(px, py, px + 1, py + 1),
+                                    selected ? CD_HILITE2 : CD_NORMAL);
+            }
+        }
+}
+
 void SampleEditorView::drawField(Field field, int x, int y, const char *label) {
     fieldPositions_[field] = GUIPoint(x, y);
     text(x, y, label, row_ == field);
@@ -160,9 +214,9 @@ void SampleEditorView::DrawView() {
     const int columns = std::min(screen.Width() / charWidth,
                                  largeText ? int(largeTextColumns_)
                                            : int(AppWindow::SCREEN_COLUMNS));
-    const int rows = std::min(screen.Height() / charHeight,
-                              largeText ? int(largeTextRows_)
-                                        : int(AppWindow::SCREEN_ROWS));
+    const int rows =
+        std::min(screen.Height() / charHeight,
+                 largeText ? int(largeTextRows_) : int(AppWindow::SCREEN_ROWS));
     const GUIPoint title = GetTitlePosition();
     const int waveformY = title._y + 3;
     const int controlsY = rows - 11;
@@ -188,15 +242,20 @@ void SampleEditorView::DrawView() {
     int from = zoom_ == ZOOM_SELECTION ? first_ : 0;
     int to = zoom_ == ZOOM_SELECTION ? last_ : size;
     int width = canvasWidth;
+    const int selected = selectedFrame();
     if (zoom_ == ZOOM_FRAME) {
-        width = std::min(size, canvasWidth);
-        from = std::min(first_, size - width);
+        from = selected;
+        width = std::min(size - from, canvasWidth);
         to = from + width;
     }
     int filenameColumns = columns;
     if (size) {
-        const size_t offset = size_t(from) * buffer_.channels;
-        const unsigned int left = static_cast<unsigned short>(buffer_.pcm[offset]);
+        int frame = selected;
+        // End boundaries are exclusive; show the final frame at the sample end.
+        frame = std::max(0, std::min(size - 1, frame));
+        const size_t offset = size_t(frame) * buffer_.channels;
+        const unsigned int left =
+            static_cast<unsigned short>(buffer_.pcm[offset]);
         char value[16];
         if (buffer_.channels == 2) {
             const unsigned int right =
@@ -223,9 +282,12 @@ void SampleEditorView::DrawView() {
     }
     const bool interpolateSelection =
         zoom_ == ZOOM_SELECTION && to > from && to - from <= width;
-    const bool updateWaveform = static_cast<int>(waveform_.size()) != width;
+    const bool updateWaveform = static_cast<int>(waveform_.size()) != width ||
+                                waveformFrom_ != from || waveformTo_ != to;
     if (updateWaveform && size && height > 0) {
         waveform_.resize(width);
+        waveformFrom_ = from;
+        waveformTo_ = to;
         // Scan each bin once per waveform change to preserve narrow transients.
         for (int x = 0; x < width; ++x) {
             int a = from + static_cast<long long>(to - from) * x / width;
@@ -299,8 +361,7 @@ void SampleEditorView::DrawView() {
          i + 1 < int(sliceEnds_.size()) && to > from && height > 0 && width > 0;
          ++i) {
         const int frame = sliceEnds_[i];
-        if (frame < from || frame > to ||
-            (zoom_ == ZOOM_FRAME && frame == to))
+        if (frame < from || frame > to || (zoom_ == ZOOM_FRAME && frame == to))
             continue;
         const int x =
             std::min(width - 1, int(static_cast<long long>(frame - from) *
@@ -324,7 +385,36 @@ void SampleEditorView::DrawView() {
                 DrawString(x, waveformY + y, "|", props);
         }
     }
-    const double previewFrame = first_ + (last_ - first_) * previewProgress_;
+    // Loop labels occupy the spare row directly below the waveform.
+    int loopMarkerX[2] = {-1, -1};
+    for (int boundary = 0; boundary < 2 && size && to >= from && height > 0;
+         ++boundary) {
+        const int frame = instrument()
+                              .FindVariable(boundary ? SIP_END : SIP_LOOPSTART)
+                              ->GetInt();
+        if (frame < from || frame > to ||
+            (zoom_ == ZOOM_FRAME && to > from && frame == to))
+            continue;
+        loopMarkerX[boundary] =
+            std::min(columns - 1, int(static_cast<long long>(frame - from) *
+                                      width / std::max(1, to - from)) /
+                                      (pixels ? charWidth : 1));
+    }
+    if (loopMarkerX[0] >= 0 && loopMarkerX[0] == loopMarkerX[1] &&
+        columns > 1) {
+        // Keep both labels readable when they share a character column.
+        if (loopMarkerX[1] == columns - 1)
+            --loopMarkerX[0];
+        else
+            ++loopMarkerX[1];
+    }
+    for (int boundary = 0; boundary < 2; ++boundary)
+        if (loopMarkerX[boundary] >= 0)
+            drawLoopMarker(loopMarkerX[boundary], waveformY + waveformRows,
+                           boundary ? 'E' : 'S',
+                           row_ == (boundary ? LOOP_END : LOOP_START));
+    const double previewFrame =
+        previewFirst_ + (previewLast_ - previewFirst_) * previewProgress_;
     if (previewProgress_ >= 0 && to > from && height > 0 && width > 0 &&
         previewFrame >= from && previewFrame <= to &&
         (zoom_ != ZOOM_FRAME || previewFrame < to)) {
@@ -366,18 +456,31 @@ void SampleEditorView::DrawView() {
             drawField(field, x, y, line);
             if (row_ == field) {
                 int offset = int(strlen(label)) + 8 - digit_;
-                if (mode) {
+                if (mode)
                     offset = int(strlen(label)) + valueWidth - beatDigit_ -
                              (beatDigit_ >= 4 ? 1 : 0);
-                    text(x + offset, y + 1, "^");
-                } else {
-                    const char digit[] = {line[offset], 0};
-                    text(x + offset, y, digit);
-                }
+                drawDigit(x + offset, y, line[offset]);
             }
         }
     }
-    const int sliceY = controlsY + 2;
+    const int loopY = controlsY + 2;
+    for (int boundary = 0; boundary < 2; ++boundary) {
+        const int x = boundary ? 20 : 0;
+        sprintf(line, "%s %08X", boundary ? "End" : "Loop Start",
+                instrument()
+                    .FindVariable(boundary ? SIP_END : SIP_LOOPSTART)
+                    ->GetInt());
+        const Field field = boundary ? LOOP_END : LOOP_START;
+        drawField(field, x, loopY, line);
+        if (row_ == field) {
+            const int offset = int(strlen(line)) - 1 - loopDigit_;
+            drawDigit(x + offset, loopY, line[offset]);
+        }
+    }
+    sprintf(line, "Loop Mode %s",
+            instrument().FindVariable(SIP_LOOPMODE)->GetString());
+    drawField(LOOP_MODE, 0, loopY + 1, line);
+    const int sliceY = controlsY + 5;
     if (marker_ == MANUAL_RANGE)
         strcpy(line, "Mark MAN");
     else if (marker_ == FULL_SAMPLE)
@@ -392,8 +495,7 @@ void SampleEditorView::DrawView() {
         fieldPositions_[MOVE_MARKER] = GUIPoint(13, sliceY);
         if (row_ == MOVE_MARKER) {
             const int offset = 7 - markerDigit_;
-            const char digit[] = {line[offset], 0};
-            text(13 + offset, sliceY, digit, true);
+            drawDigit(13 + offset, sliceY, line[offset]);
         }
     } else
         text(13, sliceY, "--------");
@@ -402,16 +504,14 @@ void SampleEditorView::DrawView() {
     drawField(SLICE_TO, 32, sliceY, line);
     sprintf(line, "+%02X", addMarkerCount_);
     drawField(ADD_MARKER, 36, sliceY, line);
-    text(0, controlsY + 3, "Process");
-    drawField(PROCESS, 10, controlsY + 3, operations[operation_]);
-    drawField(UNDO, std::min(26, columns - 7), controlsY + 3,
+    text(0, controlsY + 6, "Process");
+    drawField(PROCESS, 10, controlsY + 6, operations[operation_]);
+    drawField(UNDO, std::min(26, columns - 7), controlsY + 6,
               undoAvailable_ ? "Undo" : "Undo --");
     text(0, rows - 2, "Name");
     drawField(NAME, 10, rows - 2, name_.c_str());
-    if (row_ == NAME) {
-        const char character[] = {name_[nameCursor_], 0};
-        text(10 + nameCursor_, rows - 2, character);
-    }
+    if (row_ == NAME)
+        drawDigit(10 + nameCursor_, rows - 2, name_[nameCursor_]);
     drawField(SAVE_AS, 0, rows - 1, "Save As");
     drawField(OVERWRITE, 12, rows - 1, "Overwrite");
     drawField(EXIT, std::min(27, columns - 4), rows - 1, "Exit");
@@ -465,8 +565,18 @@ void SampleEditorView::preview() {
         sprintf(leaf, "samples:.editor-preview-%u.tmp", ++serial);
         previewPath_ = Path(leaf).GetPath();
     } while (Path(previewPath_).Exists());
+    // Keep the whole selection available so live loop edits can extend it.
+    previewFirst_ = first_;
+    previewLast_ = last_;
+    AudioFileStreamLoop loop;
+    if (!previewLoop(loop)) {
+        const std::string error = status_;
+        stopPreview();
+        status_ = error;
+        return;
+    }
     FILE *file = fopen(previewPath_.c_str(), "wb");
-    bool ok = buffer_.Write(file, first_, last_,
+    bool ok = buffer_.Write(file, previewFirst_, previewLast_,
                             Audio::GetInstance()->GetSampleRate());
     if (file && fclose(file))
         ok = false;
@@ -478,9 +588,71 @@ void SampleEditorView::preview() {
     MixerService *mixer = MixerService::GetInstance();
     const Path path(previewPath_);
     mixer->Lock();
-    player->StartStreaming(path);
+    player->StartStreaming(path, loop);
     mixer->Unlock();
     previewProgress_ = 0;
+    status_ = "Playing selection";
+}
+
+bool SampleEditorView::previewLoop(AudioFileStreamLoop &loop) {
+    const int mode = instrument().FindVariable(SIP_LOOPMODE)->GetInt();
+    const int loopStart = std::max(
+        0, std::min(buffer_.GetSize(-1),
+                    instrument().FindVariable(SIP_LOOPSTART)->GetInt()));
+    const int loopEnd =
+        std::max(0, std::min(buffer_.GetSize(-1),
+                             instrument().FindVariable(SIP_END)->GetInt()));
+    const int lower = std::min(loopStart, loopEnd);
+    const int upper = std::max(loopStart, loopEnd);
+    const int end =
+        std::min(previewLast_, mode == SILM_ONESHOT ? loopEnd : upper);
+    const int rate = Audio::GetInstance()->GetSampleRate();
+    if (rate <= 0) {
+        status_ = "Audio output unavailable";
+        return false;
+    }
+    const int from =
+        mode == SILM_ONESHOT ? previewFirst_ : std::max(previewFirst_, lower);
+    if (end <= from) {
+        status_ = "Loop outside selection";
+        return false;
+    }
+    loop.end = std::ceil(double(end - previewFirst_) * rate / buffer_.rate);
+    if (mode != SILM_ONESHOT) {
+        // Match Write's rounded-up frame count at the output sample rate.
+        loop.start =
+            std::ceil(double(from - previewFirst_) * rate / buffer_.rate);
+        loop.start = std::min(loop.start, loop.end - 1);
+        loop.enabled = true;
+        loop.pingPong = mode == SILM_LOOP_PINGPONG;
+        if (mode == SILM_OSC) {
+            loop.speed = 261.6255653006 * (loop.end - loop.start) / rate;
+            loop.position = loop.start;
+        } else if (mode == SILM_LOOPSYNC) {
+            loop.speed =
+                (loop.end - loop.start) /
+                (SyncMaster::GetInstance()->GetTickSampleCount() * 6 * 16);
+            loop.position = loop.start;
+        }
+        if (loopStart > loopEnd) {
+            loop.speed = -loop.speed;
+            loop.position = loop.end - 1;
+        }
+    }
+    return true;
+}
+
+void SampleEditorView::updatePreviewLoop() {
+    if (previewProgress_ < 0)
+        return;
+    AudioFileStreamLoop loop;
+    // Keep playing the previous range while the edited range is empty.
+    if (!previewLoop(loop))
+        return;
+    MixerService *mixer = MixerService::GetInstance();
+    mixer->Lock();
+    Player::GetInstance()->UpdateStreamingLoop(loop);
+    mixer->Unlock();
     status_ = "Playing selection";
 }
 
@@ -704,6 +876,13 @@ void SampleEditorView::clearField() {
         tempo.Reset();
         tempo.SetInt(tempo.GetInt());
         SyncMaster::GetInstance()->SetTempo(project.GetTempo());
+    } else if (row_ == LOOP_START || row_ == LOOP_END || row_ == LOOP_MODE) {
+        instrument()
+            .FindVariable(row_ == LOOP_START ? SIP_LOOPSTART
+                          : row_ == LOOP_END ? SIP_END
+                                             : SIP_LOOPMODE)
+            ->SetInt(row_ == LOOP_END ? buffer_.GetSize(-1) : 0);
+        updatePreviewLoop();
     } else if (row_ == SELECT_MARKER) {
         selectMarker(FULL_SAMPLE);
     } else if (row_ == SLICE_TO) {
@@ -835,12 +1014,29 @@ void SampleEditorView::ProcessButtonMask(unsigned short mask, bool pressed) {
                     if (zoom_ != ZOOM_FULL)
                         waveform_.clear();
                 }
+            } else if (row_ == LOOP_START || row_ == LOOP_END) {
+                loopDigit_ =
+                    std::max(0, std::min(7, loopDigit_ + left - right));
+                if (direction) {
+                    Variable &value = *instrument().FindVariable(
+                        row_ == LOOP_START ? SIP_LOOPSTART : SIP_END);
+                    const long long target =
+                        value.GetInt() + direction * (1LL << (4 * loopDigit_));
+                    value.SetInt(std::max(
+                        0LL, std::min<long long>(buffer_.GetSize(-1), target)));
+                    updatePreviewLoop();
+                }
+            } else if (row_ == LOOP_MODE && editing) {
+                Variable &value = *instrument().FindVariable(SIP_LOOPMODE);
+                value.SetInt(std::max(
+                    0, std::min(int(SILM_LAST) - 1,
+                                value.GetInt() + direction + right - left)));
+                updatePreviewLoop();
             } else if (row_ == TEMPO && editing) {
                 Project &project = *viewData_->project_;
                 Variable &tempo = *project.FindVariable(VAR_TEMPO);
-                const long long value =
-                    static_cast<long long>(tempo.GetInt()) + 10 * direction +
-                    right - left;
+                const long long value = static_cast<long long>(tempo.GetInt()) +
+                                        10 * direction + right - left;
                 tempo.SetInt(std::max<long long>(
                     Project::MIN_EDIT_TEMPO,
                     std::min<long long>(Project::MAX_EDIT_TEMPO, value)));

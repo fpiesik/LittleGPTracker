@@ -77,9 +77,11 @@ public:
     void ReplaceInstrument(I_Instrument *old, I_Instrument *replacement);
     bool ProcessChannelCommand(int channel,FourCC cmd,ushort param) ;
 
-	void StartStreaming(const Path &path) ;
-	void StopStreaming() ;
+    void StartStreaming(const Path &,
+                        const AudioFileStreamLoop & = AudioFileStreamLoop());
+    void StopStreaming() ;
     double GetStreamingProgress();
+    void UpdateStreamingLoop(const AudioFileStreamLoop &loop);
 
     // Channel data
 

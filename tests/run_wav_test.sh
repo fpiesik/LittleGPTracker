@@ -15,6 +15,7 @@ def fmt(ch=1,rate=24000,align=2,bits=16): return chunk(b'fmt ',struct.pack('<HHI
 def write(name,body): (p/(name+'.wav')).write_bytes(b'RIFF'+struct.pack('<I',len(body)+4)+b'WAVE'+body)
 write('stereo',chunk(b'LIST',b'x')+fmt(2,24000,2,8)+chunk(b'data',bytes([0,255,128,64,192,129])))
 write('ramp',fmt()+chunk(b'data',struct.pack('<hhh',0,1000,2000)))
+write('preview',fmt(rate=48000)+chunk(b'data',struct.pack('<6h',0,500,1000,1500,2000,2000)))
 for rate in (44100, 96000):
     write(str(rate),fmt(rate=rate)+chunk(b'data',struct.pack('<100h',*range(0,10000,100))))
 for name,f in [('channels',fmt(3)),('rate',fmt(rate=0)),('align',fmt(align=1))]: write(name,f+chunk(b'data',b'\0\0'))

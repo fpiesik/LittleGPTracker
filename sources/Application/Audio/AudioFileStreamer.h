@@ -2,6 +2,7 @@
 #define _AUDIO_FILE_STREAMER_H_
 
 #include "Application/Instruments/WavFile.h"
+#include "AudioFileStreamLoop.h"
 #include "Services/Audio/AudioModule.h"
 #include "System/FileSystem/FileSystem.h"
 
@@ -12,8 +13,10 @@ class AudioFileStreamer : public AudioModule {
     AudioFileStreamer();
     virtual ~AudioFileStreamer();
     virtual bool Render(fixed *buffer, int samplecount);
-    bool Start(const Path &);
+    bool Start(const Path &,
+               const AudioFileStreamLoop & = AudioFileStreamLoop());
     void Stop();
+    void UpdateLoop(const AudioFileStreamLoop &loop);
     // Fraction of the stream rendered, or -1 when idle.
     double GetProgress() const;
 
@@ -24,6 +27,7 @@ class AudioFileStreamer : public AudioModule {
     WavFile *wav_;
     double position_;
     int shift_;
+    AudioFileStreamLoop loop_;
 };
 
 #endif

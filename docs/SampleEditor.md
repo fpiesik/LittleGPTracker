@@ -1,6 +1,8 @@
 # Sample editor
 
 These are the default controls. Edit the `sample_editor.*` entries in `shortcuts.xml` and restart LGPT to change them.
+**Loop Start**, **End** and **Loop Mode** sit below the Sel Samp/Sel Beat block;
+they have moved here from the Instrument view.
 The slice row is ordered **Mark**, **Pos**, **Slice to:**, **+01**.
 **Pos** remains visible beside **Mark** and shows `--------` when no movable
 marker is selected.
@@ -16,6 +18,9 @@ SoundFont instruments are not supported.
 - Up/Down keeps the column when moving between adjacent rows (for example,
   Sel Samp End to Sel Beat End). Across a blank row, it selects the leftmost
   field of the next block. Left/Right steps between individual fields in order.
+- The editable digit uses the theme's foreground color as its background,
+  consistently for Sel Samp, Sel Beat, Loop Start/End, marker Pos and the
+  selected character in Name.
 - On Start/End under **Sel Samp**, hold A and use Left/Right to choose a
   hexadecimal digit. A+Up/Down changes that digit's value. The rightmost digit
   moves exactly one sample frame (both channels together for stereo).
@@ -27,6 +32,18 @@ SoundFont instruments are not supported.
   A+Left/Right changes the tempo by 1 BPM and A+Up/Down by 10 BPM, within
   60–400 BPM. The beat values update immediately and keep their sample frames.
   Save the project to keep the new tempo.
+- **Loop Start** and **End** edit the instrument's loop boundaries in sample
+  frames (hexadecimal). A+Left/Right selects a digit; A+Up/Down changes it.
+  **Loop Mode** selects none, loop, ping pong, oscillator or looper sync with
+  A+arrows. Changes apply immediately to the instrument and persist when saving
+  the project, including when leaving the editor without saving the WAV.
+  B+A resets Loop Start to zero, End to the current sample length, and Mode
+  to none. Loop edits update the running preview without restarting its playhead.
+  If a loop has no overlap with the selection, the previous valid preview range
+  keeps playing until a valid range is set. **S** and **E** below the waveform
+  mark Loop Start and End; markers outside the visible zoom range are hidden.
+  On pixel display backends these labels use a smaller version of the active
+  font, leaving space before the selection controls.
 - **Slice to:** displays the slice count in hexadecimal (`01`–`FF`).
   A+Left/Right changes it by 1; A+Up/Down changes the second digit from the
   right, by `10` hex (16 decimal). Tap A to divide the full sample into evenly
@@ -58,18 +75,28 @@ SoundFont instruments are not supported.
 - L cycles through the full waveform, the selected region and 1:1 zoom. The
   current zoom is shown at the top right. At 1:1, each sample frame occupies
   one pixel column, with lines connecting adjacent frames. The view starts at
-  the selection start and shifts left
-  near the sample end. Older display backends use one character column per
-  frame at 1:1. Stereo channels share the waveform envelope.
+  the focused Sel Samp/Sel Beat Start or End, Loop Start or End, or slice
+  marker (Mark/Pos). Other fields use the selection start. The left edge stays
+  at that frame even near the sample end, leaving the remaining area empty.
+  At the exclusive sample endpoint, no waveform frames remain to the right.
+  Older display backends use one character column per frame at 1:1. Stereo channels share the waveform envelope.
   Selection zoom connects adjacent waveform columns at every scale to prevent
   visible gaps, retaining each column's amplitude extrema. Once there are fewer
   frames than display columns, samples are interpolated linearly across the width.
 - The horizontal center line marks zero amplitude. Below the zoom label, the
-  first visible frame is shown as 16-bit hexadecimal PCM. Stereo samples
-  show the left and right values.
+  focused boundary is shown as 16-bit hexadecimal PCM: Sel Samp/Sel Beat
+  Start or End, Loop Start or End, or the selected slice marker (Mark/Pos).
+  Other fields show the selection start. At the exclusive sample endpoint,
+  the last available frame is shown. Stereo samples show both channel values.
 - START plays the selection, including unsaved edits. A vertical play cursor
   follows the preview in both waveform views and disappears when it stops.
   START stops an active preview or starts it again after it ends.
+  Preview ends at the instrument's End boundary, clipped to the selection.
+  Loop modes repeat the intersection of the loop and selection; a loop outside
+  the selection cannot be previewed. Ping pong alternates direction. Reversed
+  loop boundaries play backward. Oscillator previews use C4 (261.63 Hz), and
+  looper sync fits one loop into 16 six-tick steps at the song tempo.
+  The play cursor follows the loop, including backward movement.
   Preview uses the existing prelisten volume setting.
 - In Song mode, hold R and press START to start or stop song playback across
   all tracks. Playback starts from the current song and chain position.

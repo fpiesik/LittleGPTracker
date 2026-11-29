@@ -1189,7 +1189,12 @@ PlayerEventType PlayerEvent::GetType() { return type_; }
 
 unsigned int PlayerEvent::GetTickCount() { return tickCount_; }
 
-void Player::StartStreaming(const Path &path) { mixer_->StartStreaming(path); }
+void Player::StartStreaming(const Path &path, const AudioFileStreamLoop &loop) {
+    mixer_->StartStreaming(path, loop);
+}
+void Player::UpdateStreamingLoop(const AudioFileStreamLoop &loop) {
+    mixer_->UpdateStreamingLoop(loop);
+}
 void Player::StopStreaming() { mixer_->StopStreaming(); }
 double Player::GetStreamingProgress() { return mixer_->GetStreamingProgress(); }
 

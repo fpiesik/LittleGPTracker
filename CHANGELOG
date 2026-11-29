@@ -1,4 +1,12 @@
 Unreleased
+    Highlight editable Sample Editor digits with the theme foreground color,
+    including beat boundaries, loop boundaries, marker positions and names.
+    Anchor Sample Editor 1:1 zoom at the focused boundary or marker, and reduce
+    S/E loop labels to leave more space above the selection controls.
+    Keep Sample Editor preview playing during loop edits, show S/E loop markers
+    below the waveform, and show PCM values at the focused boundary or marker.
+    Move Loop Start, End and Mode from Instrument to the Sample Editor below
+    the selection block, and apply them during START preview.
     Retrigger single-note audition on repeated A presses in the Phrase view.
     Keep the metronome silent during single-note audition in play and rec mode.
     Avoid repeated fullscreen updates while the Sample Editor waveform is idle.

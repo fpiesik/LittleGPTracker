@@ -174,9 +174,14 @@ bool PlayerMixer::IsChannelMuted(int channel) {
      return channel_[channel]->IsMuted() ;
 }
 
-void PlayerMixer::StartStreaming(const Path &path) {
-	fileStreamer_.Start(path) ;
-} ;
+void PlayerMixer::StartStreaming(const Path &path,
+                                 const AudioFileStreamLoop &loop) {
+    fileStreamer_.Start(path, loop);
+};
+
+void PlayerMixer::UpdateStreamingLoop(const AudioFileStreamLoop &loop) {
+    fileStreamer_.UpdateLoop(loop);
+}
 
 void PlayerMixer::StopStreaming() {
 	fileStreamer_.Stop() ;

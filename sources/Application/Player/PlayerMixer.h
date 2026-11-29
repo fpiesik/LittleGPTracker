@@ -43,10 +43,12 @@ public:
 	void StopChannel(int channel) ;
 
 	bool IsChannelPlaying(int channel) ;
-	
-	void StartStreaming(const Path &) ;
-	void StopStreaming()  ;
+
+    void StartStreaming(const Path &,
+                        const AudioFileStreamLoop & = AudioFileStreamLoop());
+    void StopStreaming()  ;
     double GetStreamingProgress();
+    void UpdateStreamingLoop(const AudioFileStreamLoop &loop);
 
     bool Clipped();
 

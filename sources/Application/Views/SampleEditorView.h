@@ -24,6 +24,8 @@ class SampleEditorView : public View {
     void save(bool overwrite);
     void stopPreview();
     void preview();
+    bool previewLoop(AudioFileStreamLoop &loop);
+    void updatePreviewLoop();
     void clearField();
     void text(int x, int y, const char *s, bool selected = false);
     SampleInstrument &instrument();
@@ -39,6 +41,9 @@ class SampleEditorView : public View {
         BEAT_START,
         BEAT_END,
         TEMPO,
+        LOOP_START,
+        LOOP_END,
+        LOOP_MODE,
         SELECT_MARKER,
         MOVE_MARKER,
         SLICE_TO,
@@ -52,6 +57,9 @@ class SampleEditorView : public View {
         FIELD_COUNT
     };
 
+    void drawDigit(int x, int y, char value);
+    int selectedFrame();
+    void drawLoopMarker(int x, int y, char label, bool selected);
     void drawField(Field field, int x, int y, const char *label);
     void moveVertical(int direction);
     GUIPoint fieldPositions_[FIELD_COUNT];
@@ -60,6 +68,7 @@ class SampleEditorView : public View {
         int low, high;
     };
     std::vector<WaveformColumn> waveform_;
+    int waveformFrom_, waveformTo_;
     SampleEditorAction action_;
     SampleEditBuffer buffer_, undoBuffer_;
     std::vector<int> sliceEnds_, undoSliceEnds_;
@@ -71,7 +80,8 @@ class SampleEditorView : public View {
     bool undoAvailable_, undoDirty_, undoAudio_;
     int first_, last_, row_, digit_, operation_, nameCursor_, sampleIndex_;
     bool dirty_;
-    int displayedBpm_, beatDigit_;
+    int displayedBpm_, beatDigit_, loopDigit_;
+    int previewFirst_, previewLast_;
     double previewProgress_;
     std::string original_, name_, status_, previewPath_;
 };

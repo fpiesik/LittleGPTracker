@@ -261,25 +261,11 @@ void InstrumentView::fillSampleParameters() {
 	T_SimpleList<UIField>::Insert(f1) ;
 
     position._y+=1 ;
-	v=instrument->FindVariable(SIP_LOOPMODE) ;
-	f1=new UIIntVarField(position,*v,"loop mode: %s",0,SILM_LAST-1,1,1) ;
-    T_SimpleList<UIField>::Insert(f1);
-    position._y+=1 ;
 	v=instrument->FindVariable(SIP_START) ;
 	f1=new UIBigHexVarField(position,*v,7,"start: %7.7X",0,instrument->GetSampleSize()-1,16) ;
 	T_SimpleList<UIField>::Insert(f1) ;
 
-	position._y+=1 ;
-	v=instrument->FindVariable(SIP_LOOPSTART) ;
-	f1=new UIBigHexVarField(position,*v,7,"loop start: %7.7X",0,instrument->GetSampleSize()-1,16) ;
-	T_SimpleList<UIField>::Insert(f1) ;
-
-	position._y+=1 ;
-	v=instrument->FindVariable(SIP_END) ;
-	f1=new UIBigHexVarField(position,*v,7,"loop end: %7.7X",0,instrument->GetSampleSize()-1,16) ;
-	T_SimpleList<UIField>::Insert(f1) ;
-
-	v=instrument->FindVariable(SIP_TABLEAUTO) ;
+    v = instrument->FindVariable(SIP_TABLEAUTO);
     position._y += largeText ? 1 : 2;
     UIIntVarField *f2=new UIIntVarField(position,*v,"automation: %s",0,1,1,1) ;
 	T_SimpleList<UIField>::Insert(f2) ;
