@@ -31,17 +31,22 @@
 static const char *operations[] = {"Crop",    "Delete",  "Normalize",
                                    "Silence", "Fade In", "Fade Out"};
 
-// Beat positions are displayed and edited in ten-thousandths of a beat.
+// Beat positions use three hexadecimal fractional digits (1/4096 beat).
 static long long beatUnits(int frame, int rate, int bpm) {
-    return static_cast<long long>(
-        frame * (double(bpm) * 10000 / (60.0 * rate)) + 0.5);
+    return static_cast<long long>(frame * (double(bpm) * 4096 / (60.0 * rate)) +
+                                  0.5);
 }
 
 static int wholeBeatDigits(long long units) {
     int digits = 4;
-    for (long long whole = units / 10000; whole >= 10000; whole /= 10)
+    for (long long whole = units / 4096; whole >= 0x10000; whole /= 16)
         ++digits;
     return digits;
+}
+
+static long long roundHexDigit(long long value, int digit) {
+    const long long step = 1LL << (4 * digit);
+    return (value + step / 2) / step * step;
 }
 
 SampleEditorView::SampleEditorView(GUIWindow &window, ViewData *data)
@@ -59,11 +64,11 @@ void SampleEditorView::OnFocus() {
     waveformFrom_ = waveformTo_ = -1;
     sliceEnds_.clear();
     undoSliceEnds_.clear();
-    sliceCount_ = addMarkerCount_ = 1;
+    sliceCount_ = 1;
     marker_ = FULL_SAMPLE;
     markerDigit_ = 0;
     loopDigit_ = 0;
-    beatDigit_ = 4; // Start on whole beats.
+    beatDigit_ = 3; // Start on whole beats.
     displayedBpm_ = 0;
     action_ =
         SampleEditorAction(Config::GetInstance()->GetValue("SHORT_PRESS_MS"));
@@ -226,7 +231,7 @@ void SampleEditorView::DrawView() {
     const int tempoWidth = sprintf(tempoLabel, "@%d", displayedBpm_);
     const int wholeDigits =
         wholeBeatDigits(beatUnits(size, buffer_.rate, displayedBpm_));
-    const int valueWidth = wholeDigits + 5;
+    const int valueWidth = wholeDigits + 4;
     const int inlineStartX = 9;
     const int inlineEndX = inlineStartX + 8 + valueWidth;
     const int tempoX = columns - tempoWidth;
@@ -431,7 +436,7 @@ void SampleEditorView::DrawView() {
         }
     }
     char line[64];
-    beatDigit_ = std::min(beatDigit_, wholeDigits + 3);
+    beatDigit_ = std::min(beatDigit_, wholeDigits + 2);
     const int startX = wide ? inlineStartX : 0;
     const int endX = wide ? inlineEndX : columns / 2;
     for (int mode = 0; mode < 2; ++mode) {
@@ -446,10 +451,10 @@ void SampleEditorView::DrawView() {
             const char *label = boundary ? "End" : "Start";
             const Field field = static_cast<Field>(mode * 2 + boundary);
             if (mode) {
-                const long long beat =
+                const unsigned long long beat =
                     beatUnits(frame, buffer_.rate, displayedBpm_);
-                sprintf(line, "%s %0*lld.%04lld", label, wholeDigits,
-                        beat / 10000, beat % 10000);
+                sprintf(line, "%s %0*llX.%03llX", label, wholeDigits,
+                        beat / 4096, beat % 4096);
             } else {
                 sprintf(line, "%s %08X", label, frame);
             }
@@ -458,7 +463,7 @@ void SampleEditorView::DrawView() {
                 int offset = int(strlen(label)) + 8 - digit_;
                 if (mode)
                     offset = int(strlen(label)) + valueWidth - beatDigit_ -
-                             (beatDigit_ >= 4 ? 1 : 0);
+                             (beatDigit_ >= 3 ? 1 : 0);
                 drawDigit(x + offset, y, line[offset]);
             }
         }
@@ -502,8 +507,6 @@ void SampleEditorView::DrawView() {
     sprintf(line, "%02X", sliceCount_);
     text(22, sliceY, "Slice to:");
     drawField(SLICE_TO, 32, sliceY, line);
-    sprintf(line, "+%02X", addMarkerCount_);
-    drawField(ADD_MARKER, 36, sliceY, line);
     text(0, controlsY + 6, "Process");
     drawField(PROCESS, 10, controlsY + 6, operations[operation_]);
     drawField(UNDO, std::min(26, columns - 7), controlsY + 6,
@@ -727,9 +730,13 @@ void SampleEditorView::selectMarker(int marker) {
     }
 }
 
-void SampleEditorView::addSliceMarker() {
+void SampleEditorView::sliceSelection() {
+    if (sliceCount_ == 1) {
+        status_ = "Selection unchanged";
+        return;
+    }
     const int length = last_ - first_;
-    if (length <= addMarkerCount_) {
+    if (length < sliceCount_) {
         status_ = "No room for more markers";
         return;
     }
@@ -740,9 +747,9 @@ void SampleEditorView::addSliceMarker() {
     else
         ends.back() = buffer_.GetSize(-1); // Final entry is the endpoint.
     int firstAdded = -1;
-    for (int i = 1; i <= addMarkerCount_; ++i) {
+    for (int i = 1; i < sliceCount_; ++i) {
         const int frame =
-            first_ + static_cast<long long>(length) * i / (addMarkerCount_ + 1);
+            first_ + static_cast<long long>(length) * i / sliceCount_;
         std::vector<int>::iterator position =
             std::lower_bound(ends.begin(), ends.end(), frame);
         if (position != ends.end() && *position == frame)
@@ -760,9 +767,31 @@ void SampleEditorView::addSliceMarker() {
         return;
     }
     applySliceEnds(ends);
-    sliceCount_ = int(sliceEnds_.size());
     selectMarker(firstAdded);
     status_ = "Markers added";
+}
+
+void SampleEditorView::addSliceMarker(int frame) {
+    if (frame <= 0 || frame >= buffer_.GetSize(-1)) {
+        status_ = "Marker must be inside sample";
+        return;
+    }
+    std::vector<int> ends(sliceEnds_);
+    if (ends.empty())
+        ends.push_back(buffer_.GetSize(-1));
+    std::vector<int>::iterator position =
+        std::lower_bound(ends.begin(), ends.end(), frame);
+    if (position != ends.end() && *position == frame) {
+        status_ = "Marker already present";
+        return;
+    }
+    if (ends.size() >= SampleInstrument::MAX_SLICES) {
+        status_ = "Slice limit reached";
+        return;
+    }
+    ends.insert(position, frame);
+    applySliceEnds(ends);
+    status_ = "Marker added";
 }
 
 void SampleEditorView::remapSliceEnds(bool crop) {
@@ -862,35 +891,61 @@ void SampleEditorView::save(bool overwrite) {
 
 void SampleEditorView::clearField() {
     if (row_ <= BEAT_END) {
-        stopPreview();
-        if (row_ % 2)
-            last_ = buffer_.GetSize(-1);
-        else
-            first_ = 0;
-        marker_ = MANUAL_RANGE;
-        if (zoom_ != ZOOM_FULL)
-            waveform_.clear();
+        const bool end = row_ % 2;
+        int &boundary = end ? last_ : first_;
+        long long target = roundHexDigit(boundary, digit_);
+        if (row_ >= BEAT_START) {
+            const int bpm = std::max(1, viewData_->project_->GetTempo());
+            target = roundHexDigit(beatUnits(boundary, buffer_.rate, bpm),
+                                   beatDigit_);
+            target = static_cast<long long>(
+                target * (60.0 * buffer_.rate / (4096.0 * bpm)) + 0.5);
+        }
+        const int frame = std::max<long long>(
+            end ? first_ + 1 : 0,
+            std::min<long long>(end ? buffer_.GetSize(-1) : last_ - 1, target));
+        if (boundary != frame) {
+            stopPreview();
+            boundary = frame;
+            marker_ = MANUAL_RANGE;
+            if (zoom_ != ZOOM_FULL)
+                waveform_.clear();
+        }
     } else if (row_ == TEMPO) {
         Project &project = *viewData_->project_;
         Variable &tempo = *project.FindVariable(VAR_TEMPO);
         tempo.Reset();
         tempo.SetInt(tempo.GetInt());
         SyncMaster::GetInstance()->SetTempo(project.GetTempo());
-    } else if (row_ == LOOP_START || row_ == LOOP_END || row_ == LOOP_MODE) {
-        instrument()
-            .FindVariable(row_ == LOOP_START ? SIP_LOOPSTART
-                          : row_ == LOOP_END ? SIP_END
-                                             : SIP_LOOPMODE)
-            ->SetInt(row_ == LOOP_END ? buffer_.GetSize(-1) : 0);
+    } else if (row_ == LOOP_START || row_ == LOOP_END) {
+        Variable &value = *instrument().FindVariable(
+            row_ == LOOP_START ? SIP_LOOPSTART : SIP_END);
+        value.SetInt(std::max(
+            0LL,
+            std::min<long long>(buffer_.GetSize(-1),
+                                roundHexDigit(value.GetInt(), loopDigit_))));
         updatePreviewLoop();
-    } else if (row_ == SELECT_MARKER) {
-        selectMarker(FULL_SAMPLE);
+    } else if (row_ == LOOP_MODE) {
+        instrument().FindVariable(SIP_LOOPMODE)->SetInt(0);
+        updatePreviewLoop();
+    } else if (row_ == MOVE_MARKER && marker_ > 0) {
+        const int index = marker_ - 1;
+        const int lower = index ? sliceEnds_[index - 1] + 1 : 1;
+        const int upper = sliceEnds_[index + 1] - 1;
+        const int frame = std::max<long long>(
+            lower, std::min<long long>(
+                       upper, roundHexDigit(sliceEnds_[index], markerDigit_)));
+        if (frame != sliceEnds_[index]) {
+            std::vector<int> ends(sliceEnds_);
+            ends[index] = frame;
+            applySliceEnds(ends);
+        }
     } else if (row_ == SLICE_TO) {
         std::vector<int> ends;
         applySliceEnds(ends);
         sliceCount_ = 1;
         selectMarker(FULL_SAMPLE);
-    } else if (row_ == MOVE_MARKER && marker_ > 0) {
+    } else if (row_ == SELECT_MARKER && marker_ > 0) {
         const int marker = marker_;
         std::vector<int> ends(sliceEnds_);
         ends.erase(ends.begin() + marker - 1);
@@ -900,8 +955,6 @@ void SampleEditorView::clearField() {
         sliceCount_ = std::max(1, int(sliceEnds_.size()));
         if (marker_ <= 0)
             row_ = SELECT_MARKER;
-    } else if (row_ == ADD_MARKER) {
-        addMarkerCount_ = 1;
     } else if (row_ == PROCESS) {
         operation_ = 0;
     } else if (row_ == NAME) {
@@ -926,10 +979,17 @@ void SampleEditorView::ProcessButtonMask(unsigned short mask, bool pressed) {
     // Test the held chord on both event edges. Only an isolated short tap
     // executes.
     const bool tapHeld = keys.Matches(Shortcuts::EditorTap, mask, true);
+    const uint32_t now = SDL_GetTicks();
+    const bool onlyTapKeys = !keys.RemainingButtons(Shortcuts::EditorTap, mask);
     const bool click = action_.UpdateChord(
-        tapHeld, !keys.RemainingButtons(Shortcuts::EditorTap, mask), mask,
-        pressed, editing || clear || back || listen || playSong || zoom,
-        SDL_GetTicks());
+        tapHeld, onlyTapKeys, mask, pressed,
+        editing || clear || back || listen || playSong || zoom, now);
+    const bool doubleClick = action_.DoubleTap(
+        click,
+        onlyTapKeys &&
+            !(editing || clear || back || listen || playSong || zoom),
+        row_ <= BEAT_END || row_ == LOOP_START || row_ == LOOP_END ? row_ : -1,
+        now);
     if (!pressed && !click)
         return;
     isDirty_ = true;
@@ -969,6 +1029,8 @@ void SampleEditorView::ProcessButtonMask(unsigned short mask, bool pressed) {
         if (editing || tapHeld || click) {
             int direction = up ? 1 : down ? -1 : 0;
             if (row_ <= BEAT_END) {
+                if (doubleClick)
+                    addSliceMarker(row_ % 2 ? last_ : first_);
                 const bool musical = row_ >= BEAT_START;
                 const bool end = row_ % 2;
                 int &digit = musical ? beatDigit_ : digit_;
@@ -977,7 +1039,7 @@ void SampleEditorView::ProcessButtonMask(unsigned short mask, bool pressed) {
                     const int limit =
                         musical ? wholeBeatDigits(beatUnits(
                                       buffer_.GetSize(-1), buffer_.rate, bpm)) +
-                                      3
+                                      2
                                 : 7;
                     digit = std::min(limit, digit + 1);
                 }
@@ -988,14 +1050,12 @@ void SampleEditorView::ProcessButtonMask(unsigned short mask, bool pressed) {
                     const int frame = end ? last_ : first_;
                     long long value = frame + direction * (1LL << (4 * digit_));
                     if (musical) {
-                        long long step = 1;
-                        for (int i = 0; i < beatDigit_; ++i)
-                            step *= 10;
+                        const long long step = 1LL << (4 * beatDigit_);
                         const long long target =
                             std::max(0LL, beatUnits(frame, buffer_.rate, bpm) +
                                               direction * step);
                         value = static_cast<long long>(
-                            target * (60.0 * buffer_.rate / (10000.0 * bpm)) +
+                            target * (60.0 * buffer_.rate / (4096.0 * bpm)) +
                             0.5);
                         // A beat fraction can be shorter than one source frame.
                         if (value == frame)
@@ -1017,11 +1077,13 @@ void SampleEditorView::ProcessButtonMask(unsigned short mask, bool pressed) {
             } else if (row_ == LOOP_START || row_ == LOOP_END) {
                 loopDigit_ =
                     std::max(0, std::min(7, loopDigit_ + left - right));
-                if (direction) {
+                if (doubleClick || direction) {
                     Variable &value = *instrument().FindVariable(
                         row_ == LOOP_START ? SIP_LOOPSTART : SIP_END);
                     const long long target =
-                        value.GetInt() + direction * (1LL << (4 * loopDigit_));
+                        doubleClick ? (row_ == LOOP_START ? first_ : last_)
+                                    : value.GetInt() +
+                                          direction * (1LL << (4 * loopDigit_));
                     value.SetInt(std::max(
                         0LL, std::min<long long>(buffer_.GetSize(-1), target)));
                     updatePreviewLoop();
@@ -1042,31 +1104,14 @@ void SampleEditorView::ProcessButtonMask(unsigned short mask, bool pressed) {
                     std::min<long long>(Project::MAX_EDIT_TEMPO, value)));
                 SyncMaster::GetInstance()->SetTempo(project.GetTempo());
             } else if (row_ == SLICE_TO) {
-                const int frames = buffer_.GetSize(-1);
                 const int limit =
-                    std::min(int(SampleInstrument::MAX_SLICES), frames);
+                    std::max(1, std::min(int(SampleInstrument::MAX_SLICES),
+                                         last_ - first_));
                 sliceCount_ =
                     std::max(1, std::min(limit, sliceCount_ + 16 * direction +
                                                     right - left));
-                if (click) {
-                    std::vector<int> ends;
-                    if (sliceCount_ > 1)
-                        for (int i = 1; i <= sliceCount_; ++i)
-                            ends.push_back(static_cast<long long>(frames) * i /
-                                           sliceCount_);
-                    applySliceEnds(ends);
-                    status_ =
-                        sliceCount_ > 1 ? "Slices created" : "Slicing disabled";
-                }
-            } else if (row_ == ADD_MARKER) {
-                const int limit =
-                    std::max(1, std::min(int(SampleInstrument::MAX_SLICES) - 1,
-                                         buffer_.GetSize(-1) - 1));
-                addMarkerCount_ = std::max(
-                    1, std::min(limit, addMarkerCount_ + 16 * direction +
-                                           right - left));
                 if (click)
-                    addSliceMarker();
+                    sliceSelection();
             } else if (row_ == SELECT_MARKER) {
                 const int step = direction ? 4 * direction : right - left;
                 if (step)

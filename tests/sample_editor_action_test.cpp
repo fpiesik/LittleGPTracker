@@ -72,6 +72,35 @@ int main() {
     assert(!chord.UpdateChord(true, false, 7, true, true, 430));
     assert(!chord.UpdateChord(true, true, 3, false, false, 440));
     assert(!chord.UpdateChord(false, true, 0, false, false, 450));
+    // Double A pairs completed taps on the same selection field.
+    SampleEditorAction doubleTap;
+    assert(!doubleTap.DoubleTap(true, true, 0, 100));
+    assert(!doubleTap.DoubleTap(false, true, 0, 150));
+    assert(doubleTap.DoubleTap(true, true, 0, 350));
+    // A third tap starts a new pair; an expired pair never fires.
+    assert(!doubleTap.DoubleTap(true, true, 0, 400));
+    assert(!doubleTap.DoubleTap(true, true, 0, 651));
+    assert(doubleTap.DoubleTap(true, true, 0, 700));
+    // Navigation, editing chords and non-selection fields cancel the pair.
+    assert(!doubleTap.DoubleTap(true, true, 0, 800));
+    assert(!doubleTap.DoubleTap(false, false, 0, 810));
+    assert(!doubleTap.DoubleTap(true, true, 0, 820));
+    assert(!doubleTap.DoubleTap(true, true, 1, 830));
+    assert(!doubleTap.DoubleTap(false, true, -1, 840));
+    assert(!doubleTap.DoubleTap(true, true, 1, 850));
+    assert(doubleTap.DoubleTap(true, true, 1, 860));
+    // Unsigned timing also handles wrap for double taps.
+    assert(!doubleTap.DoubleTap(true, true, 2, 0xfffffff0U));
+    assert(doubleTap.DoubleTap(true, true, 2, 0x20U));
+    // Complete press/release pairs feed the double-tap detector.
+    SampleEditorAction combined;
+    assert(!combined.Update(false, true, false, 0));
+    assert(!combined.Update(true, true, true, 10));
+    bool completed = combined.Update(false, true, false, 20);
+    assert(!combined.DoubleTap(completed, true, 0, 20));
+    assert(!combined.Update(true, true, true, 30));
+    completed = combined.Update(false, true, false, 40);
+    assert(combined.DoubleTap(completed, true, 0, 40));
     const char *settings[] = {"100",
                               "500",
                               "1",

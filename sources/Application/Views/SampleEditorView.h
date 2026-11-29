@@ -31,7 +31,8 @@ class SampleEditorView : public View {
     SampleInstrument &instrument();
     void saveUndo(bool withAudio);
     void applySliceEnds(std::vector<int> &ends);
-    void addSliceMarker();
+    void sliceSelection();
+    void addSliceMarker(int frame);
     void selectMarker(int marker);
     void remapSliceEnds(bool crop);
 
@@ -47,7 +48,6 @@ class SampleEditorView : public View {
         SELECT_MARKER,
         MOVE_MARKER,
         SLICE_TO,
-        ADD_MARKER,
         PROCESS,
         UNDO,
         NAME,
@@ -73,7 +73,7 @@ class SampleEditorView : public View {
     SampleEditBuffer buffer_, undoBuffer_;
     std::vector<int> sliceEnds_, undoSliceEnds_;
     enum { MANUAL_RANGE = -2, FULL_SAMPLE = -1 };
-    int sliceCount_, addMarkerCount_, marker_, markerDigit_;
+    int sliceCount_, marker_, markerDigit_;
     int undoFirst_, undoLast_, undoMarker_;
     enum Zoom { ZOOM_FULL, ZOOM_SELECTION, ZOOM_FRAME };
     Zoom zoom_, undoZoom_;

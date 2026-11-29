@@ -1,4 +1,12 @@
 Unreleased
+    Round Sample Editor selection, loop and marker Pos values at the selected
+    hexadecimal digit with B+A; move marker deletion from Pos to Mark.
+    Display and edit Sample Editor Sel Beat in hexadecimal with three fractional
+    digits (1/4096 beat).
+    Set Sample Editor Loop Start or End to the corresponding selection boundary
+    with double A on that field.
+    Make Sample Editor Slice to divide the current selection, remove +N, and
+    add markers with double A on Sel Samp/Sel Beat Start or End.
     Highlight editable Sample Editor digits with the theme foreground color,
     including beat boundaries, loop boundaries, marker positions and names.
     Anchor Sample Editor 1:1 zoom at the focused boundary or marker, and reduce

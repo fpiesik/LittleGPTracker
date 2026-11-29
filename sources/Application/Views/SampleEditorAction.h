@@ -9,7 +9,8 @@
 class SampleEditorAction {
   public:
     explicit SampleEditorAction(const char *tapMs = 0)
-        : held_(true), armed_(false), started_(0), limit_(250) {
+        : held_(true), armed_(false), started_(0), limit_(250),
+          tapPending_(false), tapField_(-1), tappedAt_(0) {
         if (tapMs) {
             char *end = 0;
             errno = 0;
@@ -45,8 +46,25 @@ class SampleEditorAction {
         return click;
     }
 
+    // Pair isolated short taps only while focus stays on the same field.
+    bool DoubleTap(bool click, bool eligible, int field, uint32_t now) {
+        if (!eligible || field < 0 || field != tapField_)
+            tapPending_ = false;
+        tapField_ = field;
+        if (!eligible || field < 0 || !click)
+            return false;
+        const bool pair =
+            tapPending_ && static_cast<uint32_t>(now - tappedAt_) <= limit_;
+        tapPending_ = !pair;
+        tappedAt_ = now;
+        return pair;
+    }
+
   private:
     bool held_, armed_;
     uint32_t started_, limit_;
+    bool tapPending_;
+    int tapField_;
+    uint32_t tappedAt_;
 };
 #endif
