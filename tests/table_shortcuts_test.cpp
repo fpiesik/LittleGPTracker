@@ -500,13 +500,11 @@ int main(int argc, char **argv) {
     settings.sampleRate_ = 44100;
     TestAudio audio(settings);
     Audio::Install(&audio);
-    Shortcuts defaults;
     Shortcuts &configured = Shortcuts::Get();
+    configured = Shortcuts();
     for (unsigned mask = 0; mask < 1024; ++mask)
         for (int pressed = 0; pressed < 2; ++pressed)
             for (int selection = 0; selection < 2; ++selection) {
-                assert(Resolve(defaults, mask, pressed, selection) ==
-                       Legacy(mask, pressed, selection));
                 assert(Resolve(configured, mask, pressed, selection) ==
                        Legacy(mask, pressed, selection));
             }

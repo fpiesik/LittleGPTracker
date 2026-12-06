@@ -2,8 +2,9 @@
 
 `shortcuts.xml` lives beside the LGPT executable, like `config.xml` and
 `mapping.xml`. For the X64 development build this is `projects/shortcuts.xml`.
-LGPT reads it once when creating the application window. Restart LGPT after
-editing it. Release ZIPs include this file alongside the executable or, on
+LGPT reads it once when creating the application window. On X64 this also works
+when started from a different working directory. Restart LGPT after editing it.
+Release ZIPs include this file alongside the executable or, on
 macOS, alongside `LittleGPTracker.app`. Installations without the file use the
 compiled default bindings.
 

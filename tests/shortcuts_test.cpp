@@ -66,6 +66,12 @@ static bool Load(Shortcuts &s, const char *xml) {
 }
 
 static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
+    assert(Load(configured, "<SHORTCUTS version='1'>"
+                            "<GROUP action='selection' keys='B+L'/>"
+                            "<GROUP action='selection_copy' keys='B'/>"
+                            "<GROUP action='selection_cut' keys='A+L'/>"
+                            "<GROUP action='selection_interpolate' keys='B+R'/>"
+                            "</SHORTCUTS>"));
     for (int i = 0; i < Shortcuts::Count; ++i) {
         const Shortcuts::Action action = static_cast<Shortcuts::Action>(i);
         for (unsigned mask = 0; mask < 1024; ++mask)
@@ -129,12 +135,17 @@ static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
     }
 }
 
-int main() {
+int main(int argc, char **argv) {
     // Linked application globals free their paths through the System factory.
     System::Install(new LINUXSystem);
     FileSystem::Install(new UnixFileSystem);
-    Path::SetAlias("bin", "projects");
+    assert(argc == 2);
+    Path::SetAlias("bin", argv[1]);
     const Shortcuts &startup = Shortcuts::Get();
+    assert(startup.Matches(Shortcuts::SongBeginCloneSelection,
+                           EPBM_B | EPBM_SELECT, true));
+    assert(!startup.Matches(Shortcuts::SongBeginCloneSelection,
+                            EPBM_B | EPBM_L, true));
     Shortcuts defaults, configured;
     std::ifstream file("projects/shortcuts.xml");
     assert(file.good());

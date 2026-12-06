@@ -465,7 +465,7 @@ Shortcuts &Shortcuts::Get() {
     static bool loaded = false;
     if (!loaded) {
         loaded = true;
-        Path path("bin:shortcuts.xml");
+        Path path(Path("bin:shortcuts.xml").GetPath());
         if (path.Exists()) {
             TiXmlDocument document(path.GetPath());
             std::string error;

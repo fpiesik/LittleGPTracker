@@ -6,6 +6,11 @@ make PLATFORM=X64 -j2
 cd "$repo"
 test_dir=$(mktemp -d /tmp/lgpt-shortcuts-test.XXXXXX)
 trap 'rm -rf "$test_dir"' EXIT
+cat > "$test_dir/shortcuts.xml" <<'XML'
+<SHORTCUTS version="1">
+    <GROUP action="selection" keys="B+SELECT" />
+</SHORTCUTS>
+XML
 objects=()
 for object in projects/buildX64/*.o; do
     case "$object" in
@@ -35,6 +40,8 @@ for test_name in shortcuts mixer_shortcuts fx_shortcuts table_shortcuts chain_sh
         mkdir -p "$test_dir/samples/sub"
         touch "$test_dir/samples/sub/a.wav" "$test_dir/samples/sub/b.wav" "$test_dir/samples/root.wav"
         "$test_dir/${test_name}_test" "$test_dir/picker" "$test_dir/samples"
+    elif [[ $test_name == shortcuts ]]; then
+        "$test_dir/${test_name}_test" "$test_dir"
     else
         "$test_dir/${test_name}_test"
     fi
