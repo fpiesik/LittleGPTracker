@@ -1,4 +1,6 @@
 Unreleased
+    Allow shared shortcuts for selecting, copying, cutting and interpolating
+    selections in the tracker views, with per-view overrides in shortcuts.xml.
     Keep remaining Chains at their Song positions when cutting a cell or selection.
     Round Sample Editor selection, loop and marker Pos values at the selected
     hexadecimal digit with B+A; move marker deletion from Pos to Mark.

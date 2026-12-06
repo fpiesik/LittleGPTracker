@@ -389,6 +389,42 @@ const DefaultBinding defaults[] = {
 };
 const char *buttons[] = {"LEFT", "DOWN", "RIGHT", "UP",    "L",
                          "B",    "A",    "R",     "START", "SELECT"};
+const unsigned short allButtons =
+    (1 << (sizeof(buttons) / sizeof(*buttons))) - 1;
+
+enum Group {
+    Selection,
+    SelectionCopy,
+    SelectionCut,
+    SelectionInterpolate,
+    GroupCount
+};
+const char *const groupNames[GroupCount] = {
+    "selection", "selection_copy", "selection_cut", "selection_interpolate"};
+const struct GroupMember {
+    Group group;
+    Shortcuts::Action action;
+} groupMembers[] = {
+    {Selection, Shortcuts::TableSelect},
+    {Selection, Shortcuts::TableSelectionExtend},
+    {Selection, Shortcuts::ChainBeginCloneSelection},
+    {Selection, Shortcuts::ChainSelectionExtend},
+    {Selection, Shortcuts::SongBeginCloneSelection},
+    {Selection, Shortcuts::SongSelectionExtend},
+    {Selection, Shortcuts::PhraseBeginCloneSelection},
+    {Selection, Shortcuts::PhraseSelectionExtend},
+    {SelectionCopy, Shortcuts::TableSelectionCopy},
+    {SelectionCopy, Shortcuts::ChainSelectionCopy},
+    {SelectionCopy, Shortcuts::SongSelectionCopy},
+    {SelectionCopy, Shortcuts::PhraseSelectionCopy},
+    {SelectionCut, Shortcuts::TableSelectionCut},
+    {SelectionCut, Shortcuts::ChainSelectionCut},
+    {SelectionCut, Shortcuts::SongSelectionCut},
+    {SelectionCut, Shortcuts::PhraseSelectionCut},
+    {SelectionInterpolate, Shortcuts::TableSelectionInterpolate},
+    {SelectionInterpolate, Shortcuts::PhraseSelectionInterpolate},
+};
+
 bool ParseMask(const char *text, unsigned short &mask) {
     mask = 0;
     if (!text)
@@ -453,9 +489,39 @@ bool Shortcuts::Load(const TiXmlElement *root, std::string &error) {
     }
     Shortcuts candidate;
     bool seen[Count] = {};
+    unsigned short groupKeys[GroupCount] = {};
     for (const TiXmlElement *element = root->FirstChildElement(); element;
          element = element->NextSiblingElement()) {
         const char *action = element->Attribute("action");
+        if (!std::strcmp(element->Value(), "GROUP")) {
+            int group = 0;
+            while (group < GroupCount &&
+                   (!action || std::strcmp(action, groupNames[group])))
+                ++group;
+            if (group == GroupCount) {
+                error = "Unknown shortcut group";
+                return false;
+            }
+            if (groupKeys[group]) {
+                error = std::string("Duplicate shortcut group: ") + action;
+                return false;
+            }
+            for (const TiXmlAttribute *attr = element->FirstAttribute(); attr;
+                 attr = attr->Next()) {
+                if (std::strcmp(attr->Name(), "action") &&
+                    std::strcmp(attr->Name(), "keys")) {
+                    error = std::string("Unknown shortcut group attribute: ") +
+                            attr->Name();
+                    return false;
+                }
+            }
+            if (!ParseMask(element->Attribute("keys"), groupKeys[group]) ||
+                !groupKeys[group] || element->FirstChildElement()) {
+                error = std::string("Invalid shortcut group: ") + action;
+                return false;
+            }
+            continue;
+        }
         // Let existing shortcut files keep their other bindings.
         if (action &&
             (!std::strcmp(action, "instrument.print_fx") ||
@@ -504,6 +570,19 @@ bool Shortcuts::Load(const TiXmlElement *root, std::string &error) {
             error = std::string("Unsupported event for shortcut: ") + action;
             return false;
         }
+    }
+    for (size_t i = 0; i < sizeof(groupMembers) / sizeof(*groupMembers); ++i) {
+        const GroupMember &member = groupMembers[i];
+        unsigned short required = groupKeys[member.group];
+        if (!required || seen[member.action])
+            continue;
+        Binding &binding = candidate.bindings_[member.action];
+        // Exact bindings (Song and Chain copy) still reject extra buttons.
+        if ((binding.required | binding.forbidden) == allButtons)
+            binding.forbidden = allButtons & ~required;
+        else
+            binding.forbidden &= ~required;
+        binding.required = required;
     }
     *this = candidate;
     return true;

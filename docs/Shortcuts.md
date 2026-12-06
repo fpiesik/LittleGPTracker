@@ -154,6 +154,33 @@ Holding a direction retains the existing `KEYDELAY`/`KEYREPEAT` behavior.
 Mapping an action to a button without a direction does not give it autorepeat.
 There is no hot reload or graphical shortcut editor in this stage.
 
+### Shared selection shortcuts
+
+Edit a `GROUP` entry in `shortcuts.xml` to change the gesture in every
+listed view. These entries also work in a sparse `SHORTCUTS version="1"`
+file.
+
+| Group | Default `keys` | Views and actions |
+| --- | --- | --- |
+| `selection` | `B+L` | Enter and extend the selection in Song, Chain, Phrase and Table. The entry gesture in Song, Chain and Phrase also arms the existing clone sequence. |
+| `selection_copy` | `B` | Copy the selection in Song, Chain, Phrase and Table. |
+| `selection_cut` | `A+L` | Cut the selection in Song, Chain, Phrase and Table. |
+| `selection_interpolate` | `B+R` | Interpolate the selection in Phrase and Table. |
+
+```xml
+<GROUP action="selection" keys="SELECT+B" />
+```
+
+An explicit `BIND` takes precedence for its action regardless of XML order.
+When using an older full configuration, remove the individual entries that
+should follow the group. Keep any entries that need a view-specific gesture.
+
+A group changes the required buttons and keeps each action's event type.
+Buttons in the new chord are removed from the default exclusions. Exact
+bindings, such as copying in Song and Chain, still reject any extra buttons.
+Use a view-specific `BIND` to adjust exclusions further. Action priorities
+still apply when gestures overlap.
+
 ## Groove actions
 
 | Action | Default | Effect |
@@ -318,11 +345,9 @@ order and consume the event on the first match. The remaining selection actions
 then follow the listed order. Unlike normal cursor movement, selection movement
 is blocked by L in the default configuration.
 
-To change the repeated selection gesture, change both `table.select` and
-`table.selection_extend`. For example, set both to `keys="SELECT+B"` to use
-SELECT+B to enter and then extend the selection. Normal paste and selection cut
-are separate actions even though both default to L+A; edit both if you want to
-move that shared gesture. Other views still use their original selection keys.
+Use the `selection` group to change both the entry and extend gestures, or
+set `table.select` and `table.selection_extend` to override them only in
+Table. Use `table.paste` to change the separate normal-mode paste gesture.
 
 ## Chain actions
 
@@ -396,10 +421,11 @@ removed before processing the remaining held buttons. This preserves the old
 behavior with extra directions and prevents the completed gesture from also
 inserting/pasting. The gesture is consumed even if no free phrase is available.
 
-Change related bindings together. For example, change `insert` and
-`next_unused` to the same exact new key for a remapped double press; change
-`begin_clone_selection`, `clone`, and `selection_extend` when moving the L-based
-clone/selection gesture. Use `exclude` to avoid overlaps with other actions.
+Change `insert` and `next_unused` to the same exact new key for a remapped
+double press. The `selection` group updates `begin_clone_selection` and
+`selection_extend`. Adjust `chain.clone` separately if the clone gesture
+should use a different chord. Use `exclude` to avoid overlaps with other
+actions.
 
 `edit_hold` is an editing-state condition, not a data-changing action. The
 existing allocator marks the final edited phrase as used on the next normal-mode
@@ -529,8 +555,9 @@ individual presses are free on that row. The opening press is consumed.
 
 ## Validation and testing
 
-Missing actions use their compiled defaults. Invalid XML, unknown actions or
-binding attributes, duplicate action entries, unknown/repeated button names,
+Bindings absent from both the file and its configured groups use their compiled
+defaults. Invalid XML, unknown actions, groups or attributes, duplicate action
+or group entries, unknown/repeated button names,
 empty key combinations, and required/excluded conflicts reject the complete
 configuration. Startup then logs the problem and keeps the defaults.
 Removing `shortcuts.xml` restores defaults on the next launch.
@@ -539,7 +566,9 @@ Run `bash tests/run_shortcuts_test.sh` from the repository root. This builds the
 X64 application and tests the default and XML action masks against the original
 Groove branch logic for all 1,024 pad states and both event types. It also checks
 edited bindings, invalid configurations, atomic rejection, and release-mask
-semantics. The Mixer test compares all 1,024 pad states and both event types
+semantics. The shared selection tests compare shipped and compiled bindings,
+check group overrides and exclusions, and exercise remapped Table and Phrase
+handlers. The Mixer test compares all 1,024 pad states and both event types
 against its old branch priorities, and invokes the real Mixer handler for
 volume/filter/send editing, clearing, cursor movement, repeated input, both
 Mute/Solo release orders, and changed bindings. It uses a stub window and audio

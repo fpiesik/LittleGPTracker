@@ -4,6 +4,11 @@
      keys must all be held; exclude must all be absent.
      Matching actions follow each view's established priority; see documentation. -->
 <SHORTCUTS version="1">
+    <!-- Shared selection gestures. A view-specific BIND takes precedence. -->
+    <GROUP action="selection" keys="B+L" />
+    <GROUP action="selection_copy" keys="B" />
+    <GROUP action="selection_cut" keys="A+L" />
+    <GROUP action="selection_interpolate" keys="B+R" />
     <BIND action="groove.previous" keys="B+LEFT" exclude="" event="press" />
     <BIND action="groove.next" keys="B+RIGHT" exclude="" event="press" />
     <BIND action="groove.previous_16" keys="B+DOWN" exclude="" event="press" />
@@ -61,7 +66,6 @@
     <BIND action="table.previous16" keys="B+DOWN" exclude="" event="press" />
     <BIND action="table.next16" keys="B+UP" exclude="" event="press" />
     <BIND action="table.cut" keys="B+A" exclude="" event="press" />
-    <BIND action="table.select" keys="B+L" exclude="" event="press" />
     <BIND action="table.decrease_coarse" keys="A+DOWN" exclude="B" event="press" />
     <BIND action="table.increase_coarse" keys="A+UP" exclude="B" event="press" />
     <BIND action="table.decrease_fine" keys="A+LEFT" exclude="B" event="press" />
@@ -77,10 +81,6 @@
     <BIND action="table.left" keys="LEFT" exclude="A+B+R" event="press" />
     <BIND action="table.right" keys="RIGHT" exclude="A+B+R" event="press" />
     <BIND action="table.play" keys="START" exclude="A+B+R" event="press" />
-    <BIND action="table.selection_extend" keys="B+L" exclude="" event="press" />
-    <BIND action="table.selection_interpolate" keys="B+R" exclude="L" event="press" />
-    <BIND action="table.selection_copy" keys="B" exclude="L+R" event="press" />
-    <BIND action="table.selection_cut" keys="A+L" exclude="B" event="press" />
     <BIND action="table.selection_parent" keys="R+UP" exclude="A+B" event="press" />
     <BIND action="table.selection_play_from_start" keys="R+START" exclude="A+B" event="press" />
     <BIND action="table.selection_down" keys="DOWN" exclude="A+B+R+L" event="press" />
@@ -94,7 +94,6 @@
     <BIND action="chain.previous_chain" keys="B+UP" exclude="" event="press" />
     <BIND action="chain.next_chain" keys="B+DOWN" exclude="" event="press" />
     <BIND action="chain.cut" keys="B+A" exclude="" event="press" />
-    <BIND action="chain.begin_clone_selection" keys="B+L" exclude="" event="press" />
     <BIND action="chain.mute" keys="B+R" exclude="" event="press" />
     <BIND action="chain.decrease_coarse" keys="A+DOWN" exclude="B" event="press" />
     <BIND action="chain.increase_coarse" keys="A+UP" exclude="B" event="press" />
@@ -113,14 +112,11 @@
     <BIND action="chain.left" keys="LEFT" exclude="A+B+R+L" event="press" />
     <BIND action="chain.right" keys="RIGHT" exclude="A+B+R+L" event="press" />
     <BIND action="chain.play" keys="START" exclude="A+B+R+L" event="press" />
-    <BIND action="chain.selection_copy" keys="B" exclude="LEFT+DOWN+RIGHT+UP+L+A+R+START+SELECT" event="press" />
     <BIND action="chain.selection_mute" keys="B+R" exclude="" event="press" />
-    <BIND action="chain.selection_extend" keys="B+L" exclude="" event="press" />
     <BIND action="chain.selection_decrease_coarse" keys="A+DOWN" exclude="B" event="press" />
     <BIND action="chain.selection_increase_coarse" keys="A+UP" exclude="B" event="press" />
     <BIND action="chain.selection_decrease_fine" keys="A+LEFT" exclude="B" event="press" />
     <BIND action="chain.selection_increase_fine" keys="A+RIGHT" exclude="B" event="press" />
-    <BIND action="chain.selection_cut" keys="A+L" exclude="B" event="press" />
     <BIND action="chain.selection_solo" keys="A+R" exclude="B" event="press" />
     <BIND action="chain.selection_song" keys="R+LEFT" exclude="A+B" event="press" />
     <BIND action="chain.selection_phrase" keys="R+RIGHT" exclude="A+B" event="press" />
@@ -273,7 +269,6 @@
     <!-- Song: A then A allocates a Chain. Hold L, tap B, then tap A once or twice to clone. -->
     <BIND action="song.insert" keys="A" exclude="LEFT+DOWN+RIGHT+UP+L+B+R+START+SELECT" event="press" />
     <BIND action="song.next_unused" keys="A" exclude="LEFT+DOWN+RIGHT+UP+L+B+R+START+SELECT" event="press" />
-    <BIND action="song.begin_clone_selection" keys="L+B" exclude="" event="press" />
     <BIND action="song.clone" keys="L+A" exclude="" event="press" />
     <BIND action="song.deep_clone" keys="L+A" exclude="" event="press" />
     <!-- Song channel controls. Release bindings match the buttons still held. -->
@@ -311,9 +306,6 @@
     <BIND action="song.decrease_fine" keys="A+LEFT" exclude="B" event="press" />
     <BIND action="song.increase_fine" keys="A+RIGHT" exclude="B" event="press" />
     <BIND action="song.edit_hold" keys="A" exclude="" event="press" />
-    <BIND action="song.selection_extend" keys="B+L" exclude="" event="press" />
-    <BIND action="song.selection_copy" keys="B" exclude="LEFT+DOWN+RIGHT+UP+L+A+R+START+SELECT" event="press" />
-    <BIND action="song.selection_cut" keys="A+L" exclude="B" event="press" />
     <BIND action="song.record" keys="SELECT+A" exclude="LEFT+DOWN+RIGHT+UP+L+B+R+START" event="press" />
     <!-- Record controls -->
     <BIND action="record.cancel_count_in" keys="START" exclude="LEFT+DOWN+RIGHT+UP+L+B+A+R+SELECT" event="press" />
@@ -371,11 +363,6 @@
     <!-- Phrase clipboard and selection. Begin selection, then move its endpoint. -->
     <BIND action="phrase.cut" keys="B+A" exclude="" event="press" />
     <BIND action="phrase.paste" keys="L+A" exclude="B" event="press" />
-    <BIND action="phrase.begin_clone_selection" keys="B+L" exclude="" event="press" />
-    <BIND action="phrase.selection_extend" keys="B+L" exclude="" event="press" />
-    <BIND action="phrase.selection_interpolate" keys="B+R" exclude="L" event="press" />
-    <BIND action="phrase.selection_copy" keys="B" exclude="L+R" event="press" />
-    <BIND action="phrase.selection_cut" keys="A+L" exclude="B" event="press" />
     <!-- Phrase: insert twice for a free slot. Hold L, tap B, then tap A to clone. -->
     <BIND action="phrase.insert" keys="A" exclude="LEFT+DOWN+RIGHT+UP+L+B+R+START+SELECT" event="press" />
     <BIND action="phrase.next_instrument" keys="A" exclude="LEFT+DOWN+RIGHT+UP+L+B+R+START+SELECT" event="press" />

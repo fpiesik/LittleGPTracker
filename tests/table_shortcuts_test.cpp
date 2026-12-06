@@ -327,14 +327,10 @@ static void CheckPhraseClipboard(TestWindow &window, ViewData &data,
                     "<BIND action='phrase.paste' keys='L+RIGHT' event='press'/>"
                     "<BIND action='phrase.begin_clone_selection' "
                     "keys='SELECT+B' event='press'/>"
-                    "<BIND action='phrase.selection_extend' keys='L+SELECT' "
-                    "event='press'/>"
-                    "<BIND action='phrase.selection_copy' keys='SELECT' "
-                    "exclude='L+B' event='press'/>"
-                    "<BIND action='phrase.selection_interpolate' keys='L+UP' "
-                    "event='press'/>"
-                    "<BIND action='phrase.selection_cut' keys='L+DOWN' "
-                    "event='press'/>"
+                    "<GROUP action='selection' keys='L+SELECT'/>"
+                    "<GROUP action='selection_copy' keys='SELECT'/>"
+                    "<GROUP action='selection_interpolate' keys='L+UP'/>"
+                    "<GROUP action='selection_cut' keys='L+DOWN'/>"
                     "</SHORTCUTS>"
                   : "<SHORTCUTS version='1'/>"));
     data.currentPhrase_ = data.songX_ = data.chainRow_ = 0;
@@ -640,13 +636,11 @@ int main(int argc, char **argv) {
         view.ProcessButtonMask(EPBM_R, false);
         assert(playCalls == 2);
     }
-    assert(Load(
-        configured,
-        "<SHORTCUTS version='1'>"
-        "<BIND action='table.select' keys='SELECT+B' event='press'/>"
-        "<BIND action='table.selection_extend' keys='SELECT+B' event='press'/>"
-        "<BIND action='table.cut' keys='SELECT+A' event='press'/>"
-        "</SHORTCUTS>"));
+    assert(Load(configured,
+                "<SHORTCUTS version='1'>"
+                "<GROUP action='selection' keys='SELECT+B'/>"
+                "<BIND action='table.cut' keys='SELECT+A' event='press'/>"
+                "</SHORTCUTS>"));
     {
         TestTable view(window, &data);
         view.ProcessButtonMask(EPBM_RIGHT, true);

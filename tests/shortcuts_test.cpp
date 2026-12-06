@@ -1,6 +1,7 @@
 #include "Adapters/LINUX/System/LINUXSystem.h"
 #include "Adapters/Unix/FileSystem/UnixFileSystem.h"
 #include "Application/Controllers/Shortcuts.h"
+#include "Application/Views/BaseClasses/View.h"
 #include "Externals/TinyXML/tinyxml.h"
 #include <cassert>
 #include <fstream>
@@ -63,6 +64,71 @@ static bool Load(Shortcuts &s, const char *xml) {
     std::string error;
     return s.Load(document.RootElement(), error);
 }
+
+static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
+    for (int i = 0; i < Shortcuts::Count; ++i) {
+        const Shortcuts::Action action = static_cast<Shortcuts::Action>(i);
+        for (unsigned mask = 0; mask < 1024; ++mask)
+            for (int pressed = 0; pressed < 2; ++pressed)
+                assert(configured.Matches(action, mask, pressed) ==
+                       defaults.Matches(action, mask, pressed));
+    }
+
+    assert(Load(configured,
+                "<SHORTCUTS version='1'>"
+                "<BIND action='table.select' keys='R+SELECT' event='press'/>"
+                "<GROUP action='selection' keys='B+SELECT'/>"
+                "<GROUP action='selection_copy' keys='R'/>"
+                "<GROUP action='selection_cut' keys='A+SELECT'/>"
+                "<GROUP action='selection_interpolate' keys='L+UP'/>"
+                "<BIND action='phrase.selection_copy' keys='B' event='press'/>"
+                "</SHORTCUTS>"));
+
+    assert(configured.KeyNames(Shortcuts::TableSelect) == "R+SELECT");
+    assert(configured.KeyNames(Shortcuts::TableSelectionExtend) == "B+SELECT");
+    assert(configured.KeyNames(Shortcuts::SongBeginCloneSelection) ==
+           "B+SELECT");
+    assert(configured.KeyNames(Shortcuts::InstrumentBeginClone) == "L+B");
+    assert(configured.KeyNames(Shortcuts::PhraseSelectionCopy) == "B");
+    assert(configured.KeyNames(Shortcuts::SongPaste) == "L+A");
+    assert(configured.KeyNames(Shortcuts::PhraseMute) == "B+R");
+    assert(configured.Matches(Shortcuts::TableSelectionCopy, EPBM_R, true));
+    assert(!configured.Matches(Shortcuts::TableSelectionCopy, EPBM_R | EPBM_L,
+                               true));
+    assert(configured.Matches(Shortcuts::ChainSelectionCopy, EPBM_R, true));
+    assert(!configured.Matches(Shortcuts::ChainSelectionCopy, EPBM_R | EPBM_B,
+                               true));
+    const unsigned short cut = EPBM_A | EPBM_SELECT;
+    assert(configured.Matches(Shortcuts::SongSelectionCut, cut, true));
+    assert(
+        !configured.Matches(Shortcuts::SongSelectionCut, cut | EPBM_B, true));
+    assert(!configured.Matches(Shortcuts::SongSelectionCut, cut, false));
+    assert(configured.RemainingButtons(Shortcuts::SongSelectionCut,
+                                       cut | EPBM_UP) == EPBM_UP);
+    assert(configured.Matches(Shortcuts::PhraseSelectionInterpolate,
+                              EPBM_L | EPBM_UP, true));
+
+    const char *badGroups[] = {
+        "<GROUP keys='A'/>",
+        "<GROUP action='unknown' keys='A'/>",
+        "<GROUP action='selection'/>",
+        "<GROUP action='selection' keys=''/>",
+        "<GROUP action='selection' keys='A+A'/>",
+        "<GROUP action='selection' keys='A' exclude='B'/>",
+        "<GROUP action='selection' keys='A'><GROUP/></GROUP>",
+        "<GROUP action='selection' keys='A'/><GROUP action='selection' "
+        "keys='B'/>",
+    };
+    for (size_t i = 0; i < sizeof(badGroups) / sizeof(*badGroups); ++i) {
+        const std::string xml = std::string("<SHORTCUTS version='1'>") +
+                                badGroups[i] + "</SHORTCUTS>";
+        assert(!Load(configured, xml.c_str()));
+        assert(configured.KeyNames(Shortcuts::TableSelectionExtend) ==
+               "B+SELECT");
+        assert(configured.KeyNames(Shortcuts::TableSelect) == "R+SELECT");
+    }
+}
+
 int main() {
     // Linked application globals free their paths through the System factory.
     System::Install(new LINUXSystem);
@@ -92,6 +158,7 @@ int main() {
         assert(configured.Matches(Shortcuts::EditorBack, mask, true) == back);
         assert(!defaults.Matches(Shortcuts::EditorBack, mask, false));
     }
+    CheckGroups(configured, defaults);
     // An obsolete exit binding must not discard other custom bindings.
     assert(Load(configured,
                 "<SHORTCUTS version='1'>"
