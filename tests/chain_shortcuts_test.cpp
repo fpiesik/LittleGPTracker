@@ -491,11 +491,16 @@ static void CheckSongEdits(TestWindow &window, ViewData &data, Shortcuts &keys,
     unsigned short cut = remapped ? EPBM_SELECT | EPBM_B : EPBM_B | EPBM_A;
     unsigned short paste = remapped ? EPBM_SELECT | EPBM_L : EPBM_L | EPBM_A;
     song.ProcessButtonMask(cut, true);
-    assert(cells[0] == 7 && cells[1] == 8 && cells[last] == 0xff);
+    assert(cells[0] == 0xff && cells[stride] == 7 && cells[1] == 8 &&
+           cells[stride + 1] == 9 && cells[last] == 10);
+    data.songX_ = 2;
     song.ProcessButtonMask(paste, true);
-    assert(cells[0] == 6 && cells[stride] == 7 && cells[last] == 10);
+    assert(cells[2] == 6 && cells[0] == 0xff && cells[stride] == 7 &&
+           cells[last] == 10);
 
-    data.songY_ = 0;
+    data.songX_ = data.songY_ = 0;
+    cells[0] = 6;
+    cells[2 * stride] = 11;
     song.ProcessButtonMask(EPBM_L | EPBM_B, true);
     song.ProcessButtonMask(EPBM_RIGHT | EPBM_DOWN, true);
     song.ProcessButtonMask(remapped ? EPBM_SELECT | EPBM_DOWN : EPBM_B, true);
@@ -513,10 +518,13 @@ static void CheckSongEdits(TestWindow &window, ViewData &data, Shortcuts &keys,
     assert(data.songX_ == stride - 1);
     song.ProcessButtonMask(remapped ? EPBM_SELECT | EPBM_UP : EPBM_A | EPBM_L,
                            true);
-    assert(cells[0] == 0xff && cells[1] == 0xff && cells[last] == 0xff);
+    assert(cells[0] == 0xff && cells[1] == 0xff && cells[stride] == 0xff &&
+           cells[stride + 1] == 0xff && cells[2 * stride] == 11 &&
+           cells[last] == 10 && cells[last + stride - 1] == 6);
     song.ProcessButtonMask(paste, true);
     assert(cells[0] == 6 && cells[1] == 8 && cells[stride] == 7 &&
-           cells[stride + 1] == 9);
+           cells[stride + 1] == 9 && cells[2 * stride] == 0xff &&
+           cells[4 * stride] == 11);
 }
 
 static void CheckSongViewSwitches(TestWindow &window, ViewData &data,

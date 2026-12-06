@@ -61,8 +61,9 @@ In Song, A+Left/Right changes the Chain number by one, and A+Down/Up by
 sixteen. When remapping these, set `song.edit_hold` to their shared modifier
 to reserve only the final Chain number. B+A cuts a cell and L+A inserts the
 clipboard. While selecting, B+L extends the selection, B copies, and A+L cuts.
-Cuts move later rows up within the selected tracks. Pasting inserts rows and
-clips the clipboard at the right and bottom edges of the song.
+Cuts leave empty cells; later Chains stay at their existing Song positions.
+Pasting inserts rows and clips the clipboard at the right and bottom edges of
+the song.
 In Phrase, the arrows move the cursor. In selection mode the four
 `phrase.selection_*` directions move its endpoint within the current Phrase.
 In normal mode B+Left/Right moves to a neighbouring channel with a Chain on

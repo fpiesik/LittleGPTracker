@@ -1,4 +1,5 @@
 Unreleased
+    Keep remaining Chains at their Song positions when cutting a cell or selection.
     Round Sample Editor selection, loop and marker Pos values at the selected
     hexadecimal digit with B+A; move marker deletion from Pos to Mark.
     Display and edit Sample Editor Sel Beat in hexadecimal with three fractional

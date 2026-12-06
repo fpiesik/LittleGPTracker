@@ -352,16 +352,12 @@ void SongView::cutSelection() {
         return;
     GUIRect selRect = getSelectionRect();
 
-    // now move all rows up for cut
+    // Clear only the selected cells, keeping later Chains in place.
 
-    for (int row = selRect.Top(); row < SONG_ROW_COUNT; ++row) {
+    for (int row = selRect.Top(); row <= selRect.Bottom(); ++row) {
         unsigned char *dst =
             viewData_->song_->data_ + row * SONG_CHANNEL_COUNT + selRect.Left();
-        if (row + clipboard_.height_ < SONG_ROW_COUNT)
-            std::memcpy(dst, dst + clipboard_.height_ * SONG_CHANNEL_COUNT,
-                        clipboard_.width_);
-        else
-            std::memset(dst, 0xff, clipboard_.width_);
+        std::memset(dst, 0xff, clipboard_.width_);
     }
 
     clipboard_.active_ = false;
