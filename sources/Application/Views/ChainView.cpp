@@ -228,7 +228,7 @@ void ChainView::fillClipboardData() {
     };
 };
 
-void ChainView::extendSelection() {
+void ChainView::extendSelection(bool cancelWhenFull) {
     GUIRect rect = getSelectionRect();
     if (rect.Left() > 0 || rect.Right() < 1) {
         if (viewData_->chainCol_ < clipboard_.col_) {
@@ -238,6 +238,12 @@ void ChainView::extendSelection() {
             viewData_->chainCol_ = 1;
             clipboard_.col_ = 0;
         }
+        isDirty_ = true;
+    } else if (cancelWhenFull && rect.Top() == 0 && rect.Bottom() == 15) {
+        clipboard_.active_ = false;
+        viewMode_ = VM_NORMAL;
+        viewData_->chainCol_ = saveCol_;
+        viewData_->chainRow_ = saveRow_;
         isDirty_ = true;
     } else {
         if (viewData_->chainRow_ < clipboard_.row_) {
@@ -378,6 +384,20 @@ void ChainView::switchSoloMode() {
 };
 
 void ChainView::ProcessButtonMask(unsigned short mask, bool pressed) {
+    if (mask == EPBM_SELECT_TAP) {
+        const Shortcuts::Action action = clipboard_.active_
+            ? Shortcuts::ChainSelectionExtend
+            : Shortcuts::ChainBeginCloneSelection;
+        if (!Shortcuts::Get().Matches(action, mask, pressed))
+            return;
+        if (clipboard_.active_) {
+            extendSelection(true);
+            return;
+        }
+        viewMode_ = VM_SELECTION;
+        isDirty_ = true;
+        mask = 0;
+    }
 
     const Shortcuts &shortcuts = Shortcuts::Get();
     if (!pressed) {

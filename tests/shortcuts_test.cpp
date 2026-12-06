@@ -133,6 +133,23 @@ static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
                "B+SELECT");
         assert(configured.KeyNames(Shortcuts::TableSelect) == "R+SELECT");
     }
+    assert(Load(configured, "<SHORTCUTS version='1'>"
+                            "<GROUP action='selection' keys='SELECT'/>"
+                            "</SHORTCUTS>"));
+    const Shortcuts::Action selectionActions[] = {
+        Shortcuts::SongBeginCloneSelection, Shortcuts::SongSelectionExtend,
+        Shortcuts::ChainBeginCloneSelection, Shortcuts::ChainSelectionExtend,
+        Shortcuts::PhraseBeginCloneSelection, Shortcuts::PhraseSelectionExtend,
+        Shortcuts::TableSelect, Shortcuts::TableSelectionExtend,
+    };
+    for (size_t i = 0; i < sizeof(selectionActions) / sizeof(*selectionActions);
+         ++i) {
+        const Shortcuts::Action action = selectionActions[i];
+        assert(!configured.Matches(action, EPBM_SELECT, true));
+        assert(!configured.Matches(action, EPBM_SELECT | EPBM_A, true));
+        assert(configured.Matches(action, EPBM_SELECT_TAP, true));
+        assert(configured.KeyNames(action) == "SELECT");
+    }
 }
 
 int main(int argc, char **argv) {

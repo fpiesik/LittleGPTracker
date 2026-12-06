@@ -1093,6 +1093,43 @@ int main() {
     CheckSongMovement(window, data, configured);
     CheckSongClone(window, data, configured, false);
     CheckSongClone(window, data, configured, true);
+    assert(Load(configured, "<SHORTCUTS version='1'>"
+                            "<GROUP action='selection' keys='SELECT'/>"
+                            "</SHORTCUTS>"));
+    Reset(data);
+    {
+        TestChain view(window, &data);
+        view.ProcessButtonMask(EPBM_SELECT, true);
+        assert(view.Mode() == VM_NORMAL);
+        view.ProcessButtonMask(0, false);
+        assert(view.Mode() == VM_NORMAL);
+        view.ProcessButtonMask(EPBM_SELECT_TAP, true);
+        assert(view.Mode() == VM_SELECTION && view.Selection().Right() == 0);
+        view.ProcessButtonMask(EPBM_SELECT_TAP, true);
+        assert(view.Selection().Right() == 1);
+        view.ProcessButtonMask(EPBM_SELECT_TAP, true);
+        assert(view.Mode() == VM_SELECTION && view.Selection().Bottom() == 15);
+        view.ProcessButtonMask(EPBM_SELECT_TAP, true);
+        assert(view.Mode() == VM_NORMAL);
+        assert(data.chainCol_ == 0 && data.chainRow_ == 0);
+        view.ProcessButtonMask(EPBM_SELECT_TAP, true);
+        assert(view.Mode() == VM_SELECTION && view.Selection().Bottom() == 0);
+    }
+    {
+        SongView view(window, &data, "test");
+        data.songX_ = 1;
+        data.songY_ = 2;
+        data.songOffset_ = 16;
+        view.ProcessButtonMask(EPBM_SELECT_TAP, true);
+        view.ProcessButtonMask(EPBM_SELECT_TAP, true);
+        assert(data.songX_ == SONG_CHANNEL_COUNT - 1);
+        view.ProcessButtonMask(EPBM_SELECT_TAP, true);
+        assert(data.songY_ > 2);
+        view.ProcessButtonMask(EPBM_SELECT_TAP, true);
+        assert(data.songX_ == 1 && data.songY_ == 2 && data.songOffset_ == 16);
+        view.ProcessButtonMask(EPBM_SELECT_TAP, true);
+        assert(data.songX_ == 1 && data.songY_ == 2);
+    }
     for (int remapped = 0; remapped < 2; ++remapped)
         for (int selection = 0; selection < 2; ++selection)
             CheckSongChannels(window, data, configured, remapped, selection);

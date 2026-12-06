@@ -38,7 +38,7 @@ class PhraseView : public View {
     void cutPosition();
     void pasteLast();
 
-    void extendSelection();
+    void extendSelection(bool cancelWhenFull = false);
 
     GUIRect getSelectionRect();
     void fillClipboardData();

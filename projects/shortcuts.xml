@@ -5,9 +5,9 @@
      Matching actions follow each view's established priority; see documentation. -->
 <SHORTCUTS version="1">
     <!-- Shared selection gestures. A view-specific BIND takes precedence. -->
-    <GROUP action="selection" keys="B+SELECT" />
-    <GROUP action="selection_copy" keys="B" />
-    <GROUP action="selection_cut" keys="A+L" />
+    <GROUP action="selection" keys="SELECT" />
+    <GROUP action="selection_copy" keys="B+SELECT" />
+    <GROUP action="selection_cut" keys="A+B" />
     <GROUP action="selection_interpolate" keys="B+R" />
     <BIND action="groove.previous" keys="B+LEFT" exclude="" event="press" />
     <BIND action="groove.next" keys="B+RIGHT" exclude="" event="press" />
@@ -306,7 +306,8 @@
     <BIND action="song.decrease_fine" keys="A+LEFT" exclude="B" event="press" />
     <BIND action="song.increase_fine" keys="A+RIGHT" exclude="B" event="press" />
     <BIND action="song.edit_hold" keys="A" exclude="" event="press" />
-    <BIND action="song.record" keys="SELECT+A" exclude="LEFT+DOWN+RIGHT+UP+L+B+R+START" event="press" />
+    <!-- Record-->
+    <BIND action="song.record" keys="START+B" exclude="LEFT+DOWN+RIGHT+UP+L+A+R+SELECT" event="press" />
     <!-- Record controls -->
     <BIND action="record.cancel_count_in" keys="START" exclude="LEFT+DOWN+RIGHT+UP+L+B+A+R+SELECT" event="press" />
     <BIND action="record.stop" keys="START" exclude="LEFT+DOWN+RIGHT+UP+L+B+A+R+SELECT" event="press" />

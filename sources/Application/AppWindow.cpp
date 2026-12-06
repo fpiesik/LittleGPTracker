@@ -19,6 +19,7 @@
 #include "UIFramework/Interfaces/I_GUIWindowImp.h"
 #include "Views/UIController.h"
 #include <algorithm>
+#include <cstdlib>
 #include <string.h>
 
 #if defined(PLATFORM_X64)
@@ -113,6 +114,16 @@ AppWindow::AppWindow(I_GUIWindowImp &imp) : GUIWindow(imp) {
     _lastA = 0;
     _lastB = 0;
     _mask = 0;
+    selectTapArmed_ = false;
+    selectPressedAt_ = 0;
+    shortPressMs_ = 250;
+    const char *tapMs = Config::GetInstance()->GetValue("SHORT_PRESS_MS");
+    if (tapMs) {
+        char *end = 0;
+        const long value = std::strtol(tapMs, &end, 10);
+        if (end != tapMs && *end == 0 && value >= 1 && value <= 2000)
+            shortPressMs_ = static_cast<Uint32>(value);
+    }
     colorIndex_ = CD_NORMAL;
 
     EventDispatcher *ed = EventDispatcher::GetInstance();
@@ -636,6 +647,12 @@ bool AppWindow::onEvent(GUIEvent &event) {
 
     case ET_PADBUTTONDOWN:
 
+        if (v == EPBM_SELECT && !_mask) {
+            selectTapArmed_ = true;
+            selectPressedAt_ = SDL_GetTicks();
+        } else if (v != EPBM_SELECT) {
+            selectTapArmed_ = false;
+        }
         _mask |= v;
         if (_currentView)
             _currentView->ProcessButton(_mask, true);
@@ -646,6 +663,15 @@ bool AppWindow::onEvent(GUIEvent &event) {
         _mask &= (0xFFFF - v);
         if (_currentView)
             _currentView->ProcessButton(_mask, false);
+        if (v == EPBM_SELECT) {
+            const bool tap = selectTapArmed_ && !_mask &&
+                             SDL_GetTicks() - selectPressedAt_ <= shortPressMs_;
+            selectTapArmed_ = false;
+            if (tap && _currentView &&
+                (_currentView == _songView || _currentView == _chainView ||
+                 _currentView == _phraseView || _currentView == _tableView))
+                _currentView->ProcessButton(EPBM_SELECT_TAP, true);
+        }
         break;
 
     case ET_SYSQUIT:

@@ -108,7 +108,7 @@ void TableView::fillClipboardData() {
     updateCursor(0, 0);
 };
 
-void TableView::extendSelection() {
+void TableView::extendSelection(bool cancelWhenFull) {
     GUIRect rect = getSelectionRect();
     if (rect.Left() > 0 || rect.Right() < 6) {
         if (col_ < clipboard_.col_) {
@@ -118,6 +118,12 @@ void TableView::extendSelection() {
             col_ = 6;
             clipboard_.col_ = 0;
         }
+        isDirty_ = true;
+    } else if (cancelWhenFull && rect.Top() == 0 && rect.Bottom() == 15) {
+        clipboard_.active_ = false;
+        viewMode_ = VM_NORMAL;
+        col_ = saveCol_;
+        row_ = saveRow_;
         isDirty_ = true;
     } else {
         if (row_ < clipboard_.row_) {
@@ -599,6 +605,20 @@ void TableView::pasteLast() {
 };
 
 void TableView::ProcessButtonMask(unsigned short mask, bool pressed) {
+    if (mask == EPBM_SELECT_TAP) {
+        const Shortcuts::Action action = clipboard_.active_
+            ? Shortcuts::TableSelectionExtend
+            : Shortcuts::TableSelect;
+        if (!Shortcuts::Get().Matches(action, mask, pressed))
+            return;
+        if (clipboard_.active_) {
+            extendSelection(true);
+            return;
+        }
+        viewMode_ = VM_SELECTION;
+        isDirty_ = true;
+        mask = 0;
+    }
 
     if (!pressed) {
         return;

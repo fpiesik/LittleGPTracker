@@ -29,7 +29,7 @@ class TableView : public View {
     void pasteClipboard();
 
     void fillClipboardData();
-    void extendSelection();
+    void extendSelection(bool cancelWhenFull = false);
 
     void updateCursor(int dx, int dy);
     void updateCursorValue(int offset);

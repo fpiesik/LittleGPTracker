@@ -1,4 +1,5 @@
 #include "Shortcuts.h"
+#include "Application/Views/BaseClasses/View.h"
 #include "Externals/TinyXML/tinyxml.h"
 #include "System/Console/Trace.h"
 #include <cstring>
@@ -582,7 +583,9 @@ bool Shortcuts::Load(const TiXmlElement *root, std::string &error) {
             binding.forbidden = allButtons & ~required;
         else
             binding.forbidden &= ~required;
-        binding.required = required;
+        binding.required = member.group == Selection && required == EPBM_SELECT
+                               ? static_cast<unsigned short>(EPBM_SELECT_TAP)
+                               : required;
     }
     *this = candidate;
     return true;
@@ -606,6 +609,8 @@ unsigned short Shortcuts::RemainingButtons(Action action,
 }
 
 std::string Shortcuts::KeyNames(Action action) const {
+    if (bindings_[action].required == EPBM_SELECT_TAP)
+        return "SELECT";
     std::string result;
     for (int i = 0; i < 10; ++i) {
         if (bindings_[action].required & (1 << i)) {

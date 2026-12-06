@@ -24,7 +24,7 @@ class SongView : public View {
     void processNormalButtonMask(unsigned int mask);
     void processSelectionButtonMask(unsigned int mask);
 
-    void extendSelection();
+    void extendSelection(bool cancelWhenFull = false);
     void updateChain(int offset);
     void updateSongOffset(int offset);
     void updateCursor(int dx, int dy);

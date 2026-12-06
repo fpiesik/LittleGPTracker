@@ -173,6 +173,12 @@ file.
 ```
 
 An explicit `BIND` takes precedence for its action regardless of XML order.
+Set the `selection` group's `keys` to `SELECT` to start or extend a selection
+on release. SELECT must be pressed and released by itself within
+`SHORT_PRESS_MS` from `config.xml` (250 ms by default). Holding another button
+at any point during the tap cancels the gesture so SELECT chords still work.
+Once the selection covers the full range, another tap clears it and returns
+the cursor to where the selection began.
 When using an older full configuration, remove the individual entries that
 should follow the group. Keep any entries that need a view-specific gesture.
 

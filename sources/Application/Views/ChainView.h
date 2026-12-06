@@ -23,7 +23,7 @@ class ChainView : public View {
     void cutPosition();
     void clonePosition();
     void pasteLastPhrase();
-    void extendSelection();
+    void extendSelection(bool cancelWhenFull = false);
 
     GUIRect getSelectionRect();
     void fillClipboardData();

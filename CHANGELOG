@@ -1,4 +1,6 @@
 Unreleased
+    Allow short SELECT taps to start and extend a tracker selection, then clear
+    it once the full range is selected.
     Fix loading shortcuts.xml from the executable directory at startup.
     Allow shared shortcuts for selecting, copying, cutting and interpolating
     selections in the tracker views, with per-view overrides in shortcuts.xml.

@@ -236,6 +236,8 @@ void View::Redraw() {
 void View::SetDirty(bool isDirty) { isDirty_ = true; };
 
 void View::ProcessButton(unsigned short mask, bool pressed) {
+    if (modalView_ && mask == EPBM_SELECT_TAP)
+        return;
     isDirty_ = false;
     if (modalView_) {
         modalView_->ProcessButton(mask, pressed);

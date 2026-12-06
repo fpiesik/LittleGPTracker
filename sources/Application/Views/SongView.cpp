@@ -250,8 +250,14 @@ void SongView::deepClonePosition() {
     setChain((unsigned char)curChainNum);
 }
 
-void SongView::extendSelection() {
+void SongView::extendSelection(bool cancelWhenFull) {
     GUIRect rect = getSelectionRect();
+    const int anchorOffset = clipboard_.offset_;
+    const int cursorOffset = viewData_->songOffset_;
+    const int firstRow = std::min(anchorOffset, cursorOffset);
+    const int lastRow = std::min(SONG_ROW_COUNT - 1,
+                                 std::max(anchorOffset, cursorOffset) +
+                                     songRowCount_ - 1);
     if (rect.Left() > 0 || rect.Right() < SONG_CHANNEL_COUNT - 1) {
         if (viewData_->songX_ < clipboard_.x_) {
             viewData_->songX_ = 0;
@@ -261,8 +267,20 @@ void SongView::extendSelection() {
             clipboard_.x_ = 0;
         }
         isDirty_ = true;
+    } else if (cancelWhenFull && rect.Top() <= firstRow &&
+               rect.Bottom() >= lastRow) {
+        clipboard_.active_ = false;
+        viewMode_ = VM_NORMAL;
+        viewData_->songX_ = saveX_;
+        viewData_->songY_ = saveY_;
+        viewData_->songOffset_ = saveOffset_;
+        isDirty_ = true;
     } else {
-        if (viewData_->songY_ < clipboard_.y_) {
+        const bool cursorAbove = cancelWhenFull
+                                     ? viewData_->songY_ + cursorOffset <
+                                           clipboard_.y_ + anchorOffset
+                                     : viewData_->songY_ < clipboard_.y_;
+        if (cursorAbove) {
             viewData_->songY_ = 0;
             clipboard_.y_ = std::min(songRowCount_ - 1,
                                      SONG_ROW_COUNT - 1 - clipboard_.offset_);
@@ -716,6 +734,21 @@ void SongView::processMovement(unsigned int movements) {
  ******************************************************/
 
 void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
+    if (mask == EPBM_SELECT_TAP) {
+        const Shortcuts::Action action = clipboard_.active_
+            ? Shortcuts::SongSelectionExtend
+            : Shortcuts::SongBeginCloneSelection;
+        if (!Shortcuts::Get().Matches(action, mask, pressed))
+            return;
+        if (clipboard_.active_) {
+            extendSelection(true);
+            return;
+        }
+        viewMode_ = VM_SELECTION;
+        isDirty_ = true;
+        mask = 0;
+    }
+
     const Shortcuts &keys = Shortcuts::Get();
     if (!pressed) {
         if (viewMode_ == VM_MUTEON &&
