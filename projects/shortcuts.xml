@@ -5,7 +5,7 @@
      Matching actions follow each view's established priority; see documentation. -->
 <SHORTCUTS version="1">
     <!-- Shared selection gestures. A view-specific BIND takes precedence. -->
-    <GROUP action="selection" keys="B+L" />
+    <GROUP action="selection" keys="B+SELECT" />
     <GROUP action="selection_copy" keys="B" />
     <GROUP action="selection_cut" keys="A+L" />
     <GROUP action="selection_interpolate" keys="B+R" />
