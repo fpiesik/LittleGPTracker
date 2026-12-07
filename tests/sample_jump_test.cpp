@@ -47,6 +47,41 @@ int main() {
         SampleInstrument instrument;
         instrument.AssignSample(0);
         instrument.FindVariable(SIP_LOOPMODE)->SetInt(SILM_LOOP);
+        // A three-frame loop across the step must render +, +, - each cycle.
+        instrument.FindVariable(SIP_START)->SetInt(2046);
+        instrument.FindVariable(SIP_LOOPSTART)->SetInt(2046);
+        instrument.FindVariable(SIP_END)->SetInt(2049);
+        fixed loopOutput[12];
+        assert(instrument.Start(0, 60));
+        assert(instrument.Render(0, loopOutput, 6, 0));
+        for (int ch = 0; ch < 2; ++ch) {
+            assert(loopOutput[ch] == loopOutput[2 + ch]);
+            assert(loopOutput[ch] * static_cast<long long>(loopOutput[4 + ch]) <
+                   0);
+        }
+        assert(!memcmp(loopOutput, loopOutput + 6, 6 * sizeof(fixed)));
+        instrument.Stop(0);
+        assert(instrument.Start(0, 72));
+        fixed octaveOutput[6];
+        assert(instrument.Render(0, octaveOutput, 3, 0));
+        for (int frame = 0; frame < 3; ++frame)
+            assert(!memcmp(octaveOutput + 2 * frame,
+                           loopOutput + 2 * ((2 * frame) % 3),
+                           2 * sizeof(fixed)));
+        instrument.Stop(0);
+        // At half the output rate, the final half-frame lies halfway
+        // between the negative loop tail and the positive loop head.
+        source->rate = 24000;
+        assert(instrument.Start(0, 60));
+        fixed halfFrames[12];
+        assert(instrument.Render(0, halfFrames, 5, 0));
+        assert(instrument.Render(0, halfFrames + 10, 1, 0));
+        assert(halfFrames[10] == 0 && halfFrames[11] == 0);
+        instrument.Stop(0);
+        source->rate = 48000;
+        instrument.FindVariable(SIP_START)->SetInt(0);
+        instrument.FindVariable(SIP_LOOPSTART)->SetInt(0);
+        instrument.FindVariable(SIP_END)->SetInt(4096);
         PlayerChannel channel(0);
         fixed out[256];
         channel.StartInstrument(&instrument, 60, true);

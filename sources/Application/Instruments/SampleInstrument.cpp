@@ -662,8 +662,12 @@ bool SampleInstrument::Render(int channel, fixed *buffer, int size, int flags) {
     {
 			lastSample=(short *)(wavbuf+rp->rendLoopEnd_*2*channelCount) ;
 		}
-        
-    fixed zerofive=fl2fp(0.5f) ;
+
+        const bool forwardLoop = loopMode == SILM_LOOP && !rp->reverse_ &&
+                                 loopPosition <= lastSample;
+        const bool includeLastFrame = explicitSlice || forwardLoop;
+
+        fixed zerofive = fl2fp(0.5f);
 
 		// Get feedback pointer position & boundary
 
@@ -707,7 +711,8 @@ bool SampleInstrument::Render(int channel, fixed *buffer, int size, int flags) {
 			// look where we are, if we need to
 
             if (!rpReverse) { // Looping forward
-                if (explicitSlice ? input > lastSample : input >= lastSample) {
+                if (includeLastFrame ? input > lastSample
+                                     : input >= lastSample) {
                     switch (loopMode) {
                     case SILM_ONESHOT:
                         *rpFinished = true;
@@ -887,7 +892,9 @@ bool SampleInstrument::Render(int channel, fixed *buffer, int size, int flags) {
           }
         }
 
-        short *i2 = explicitSlice && i1 == lastSample ? i1 : i1 + channelCount;
+        short *i2 = i1 + channelCount;
+        if (includeLastFrame && i1 == lastSample)
+            i2 = forwardLoop && interpol == 0 ? loopPosition : i1;
 
         if (filtering) {
             fltSpeedPtr = fltSpeed;
@@ -1033,10 +1040,20 @@ bool SampleInstrument::Render(int channel, fixed *buffer, int size, int flags) {
 
         fpPos = fp_add(fpPos, fpSpeed);
         int delta = fp2i(fpPos);
-        input += channelCount * delta;
+        const int advance = channelCount * delta;
+        if (forwardLoop && advance > lastSample - input) {
+            // Carry whole-frame overshoot into the next cycle, even at high
+            // pitch.
+            const int remaining = (lastSample - input) / channelCount + 1;
+            const int length = rp->rendLoopEnd_ - rp->rendLoopStart_;
+            input =
+                loopPosition + ((delta - remaining) % length) * channelCount;
+        } else {
+            input += advance;
+        }
         fpPos = fp_sub(fpPos, i2fp(delta));
         count--;
-			}
+            }
     }
     // Update 'reverse' mode if changed
 

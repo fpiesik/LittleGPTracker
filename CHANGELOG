@@ -1,4 +1,7 @@
 Unreleased
+    Play the final frame of forward sample loops in phrases, matching the
+    Sample Editor preview at the loop boundary. With linear interpolation,
+    interpolate from that frame to Loop Start when resampling.
     Allow short SELECT taps to start and extend a tracker selection, then clear
     it once the full range is selected.
     Fix loading shortcuts.xml from the executable directory at startup.

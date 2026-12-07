@@ -34,7 +34,8 @@ SoundFont instruments are not supported.
   60–400 BPM. The beat values update immediately and keep their sample frames.
   Save the project to keep the new tempo.
 - **Loop Start** and **End** edit the instrument's loop boundaries in sample
-  frames (hexadecimal). A+Left/Right selects a digit; A+Up/Down changes it.
+  frames (hexadecimal). In forward loop mode, the last frame played before
+  returning to Loop Start is End minus one. A+Left/Right selects a digit; A+Up/Down changes it.
   Double-tap A on Loop Start to copy the current selection's Start, or on End
   to copy its End. The same double-tap timing as on Sel Samp/Sel Beat applies.
   **Loop Mode** selects none, loop, ping pong, oscillator or looper sync with
