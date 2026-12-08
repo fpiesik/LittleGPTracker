@@ -1,8 +1,10 @@
 #include "Adapters/LINUX/System/LINUXSystem.h"
 #include "Adapters/Unix/FileSystem/UnixFileSystem.h"
+#include "Application/Audio/DummyAudioOut.h"
 #include "Application/Commands/ApplicationCommandDispatcher.h"
 #include "Application/Controllers/Shortcuts.h"
 #include "Application/Instruments/CommandList.h"
+#include "Application/Model/Groove.h"
 #include "Application/Views/ChainView.h"
 #include "Application/Views/PhraseView.h"
 #include "Application/Views/SongView.h"
@@ -45,6 +47,12 @@ class TestAudio : public Audio {
     TestAudio(AudioSettings &settings) : Audio(settings) {}
     void Init() {}
     void Close() {}
+};
+
+class TestAudioOut : public DummyAudioOut {
+  public:
+    bool Start() { return true; }
+    void Stop() {}
 };
 
 static bool Load(Shortcuts &shortcuts, const char *xml) {
@@ -193,6 +201,31 @@ class SwitchObserver : public I_Observer {
 };
 static int playCalls;
 static bool playFromStart;
+struct SelectionRequest {
+    PlayMode mode;
+    int firstRow, lastRow, firstChannel, lastChannel;
+};
+static std::vector<SelectionRequest> selectionRequests;
+extern "C" void __wrap__ZN6Player22OnSelectionStartButtonE8PlayModeiiii(
+    Player *, PlayMode mode, int firstRow, int lastRow, int firstChannel,
+    int lastChannel) {
+    const SelectionRequest request = {mode, firstRow, lastRow, firstChannel,
+                                      lastChannel};
+    selectionRequests.push_back(request);
+}
+extern "C" void
+__real__ZN6Player22OnSelectionStartButtonE8PlayModeiiii(Player *, PlayMode, int,
+                                                        int, int, int);
+
+static void ExpectSelectionRequest(PlayMode mode, int firstRow, int lastRow,
+                                   int firstChannel, int lastChannel) {
+    assert(selectionRequests.size() == 1);
+    const SelectionRequest &request = selectionRequests.front();
+    assert(request.mode == mode && request.firstRow == firstRow &&
+           request.lastRow == lastRow && request.firstChannel == firstChannel &&
+           request.lastChannel == lastChannel);
+}
+
 extern "C" void
 __wrap__ZN6Player13OnStartButtonE8PlayModejbh(Player *, PlayMode mode,
                                               unsigned int from, bool fromStart,
@@ -291,6 +324,7 @@ static void CheckPhrasePlayback(TestWindow &window, ViewData &data,
     assert(!player.IsChannelMuted(1) && !player.IsChannelMuted(4));
 
     playCalls = 0;
+    selectionRequests.clear();
     if (remapped)
         view.ProcessButtonMask(EPBM_START, true);
     unsigned short play = remapped
@@ -300,11 +334,16 @@ static void CheckPhrasePlayback(TestWindow &window, ViewData &data,
         remapped ? (selection ? EPBM_SELECT : EPBM_L | EPBM_SELECT)
                  : EPBM_R | EPBM_START;
     view.ProcessButtonMask(play, false);
-    assert(playCalls == 0);
+    assert(playCalls == 0 && selectionRequests.empty());
     view.ProcessButtonMask(play, true);
-    assert(playCalls == 1 && !playFromStart);
+    if (selection) {
+        ExpectSelectionRequest(PM_PHRASE, 0, 2, 2, 2);
+        assert(playCalls == 0);
+    } else {
+        assert(playCalls == 1 && !playFromStart);
+    }
     view.ProcessButtonMask(playSong, true);
-    assert(playCalls == 2 && playFromStart);
+    assert(playCalls == (selection ? 1 : 2) && playFromStart);
 }
 
 static void CheckPhraseViewSwitches(TestWindow &window, ViewData &data,
@@ -615,6 +654,74 @@ static void CheckSongMovement(TestWindow &window, ViewData &data,
     assert(data.songX_ == 2);
 }
 
+static void CheckSelectionMoves(TestWindow &window, ViewData &data,
+                                Shortcuts &keys) {
+    assert(Load(keys, "<SHORTCUTS version='1'>"
+                      "<GROUP action='selection' keys='SELECT'/>"
+                      "<GROUP action='selection_move_up' keys='SELECT+UP'/>"
+                      "</SHORTCUTS>"));
+    Reset(data);
+    {
+        TestChain view(window, &data);
+        Chain &chain = *data.song_->chain_;
+        chain.data_[0] = 4;
+        chain.data_[1] = 5;
+        chain.data_[2] = 6;
+        chain.transpose_[0] = 7;
+        view.ProcessButtonMask(EPBM_SELECT_TAP, true);
+        view.ProcessButtonMask(EPBM_RIGHT, true);
+        view.ProcessButtonMask(EPBM_DOWN, true);
+        view.ProcessButtonMask(EPBM_A | EPBM_DOWN, true);
+        assert(chain.data_[0] == 0xff && chain.data_[1] == 0xff);
+        assert(chain.data_[2] == 6 && chain.data_[3] == 4 &&
+               chain.data_[4] == 5);
+        assert(chain.transpose_[0] == 0 && chain.transpose_[3] == 7);
+        assert(view.Selection().Top() == 3 && view.Selection().Bottom() == 4);
+        selectionRequests.clear();
+        view.ProcessButtonMask(EPBM_START, true);
+        ExpectSelectionRequest(PM_CHAIN, 3, 4, 0, 0);
+        view.ProcessButtonMask(EPBM_SELECT | EPBM_UP, true);
+        assert(chain.data_[0] == 4 && chain.data_[1] == 5 &&
+               chain.data_[2] == 6);
+        assert(view.Selection().Top() == 0 && view.Selection().Right() == 1);
+        view.ProcessButtonMask(EPBM_A | EPBM_DOWN, true);
+        view.ProcessButtonMask(EPBM_A, true);
+        view.ProcessButtonMask(0, false);
+        assert(view.Mode() == VM_SELECTION);
+        view.ProcessButtonMask(EPBM_A_TAP, true);
+        assert(view.Mode() == VM_NORMAL);
+        assert(data.chainCol_ == 0 && data.chainRow_ == 3);
+        assert(chain.data_[3] == 4 && chain.data_[4] == 5);
+    }
+
+    SongView song(window, &data, "test");
+    data.songX_ = data.songOffset_ = 0;
+    data.songY_ = 14;
+    unsigned char *cells = data.song_->data_;
+    std::memset(cells, 0xff, SONG_ROW_COUNT * SONG_CHANNEL_COUNT);
+    unsigned char *row = cells + 14 * SONG_CHANNEL_COUNT;
+    row[0] = 1;
+    row[1] = 2;
+    row[2] = 3;
+    song.ProcessButtonMask(EPBM_SELECT_TAP, true);
+    song.ProcessButtonMask(EPBM_RIGHT, true);
+    song.ProcessButtonMask(EPBM_A | EPBM_RIGHT, true);
+    assert(row[0] == 0xff && row[1] == 0xff && row[2] == 3);
+    assert(row[3] == 1 && row[4] == 2 && data.songX_ == 4);
+    row[SONG_CHANNEL_COUNT + 3] = 4;
+    song.ProcessButtonMask(EPBM_A | EPBM_DOWN, true);
+    assert(data.songOffset_ == 1 && data.songY_ == 15);
+    assert(row[3] == 0xff && row[4] == 0xff);
+    assert(row[SONG_CHANNEL_COUNT + 3] == 4);
+    assert(row[2 * SONG_CHANNEL_COUNT + 3] == 1);
+    assert(row[2 * SONG_CHANNEL_COUNT + 4] == 2);
+    song.ProcessButtonMask(EPBM_SELECT | EPBM_UP, true);
+    assert(row[3] == 1 && row[4] == 2 && data.songY_ + data.songOffset_ == 14);
+    song.ProcessButtonMask(EPBM_A | EPBM_DOWN, true);
+    song.ProcessButtonMask(EPBM_A_TAP, true);
+    assert(data.songX_ == 3 && data.songY_ + data.songOffset_ == 16);
+}
+
 static void CheckSongClone(TestWindow &window, ViewData &data, Shortcuts &keys,
                            bool remapped) {
     assert(Load(
@@ -773,6 +880,8 @@ static void CheckSongTransport(TestWindow &window, ViewData &data,
     assert(Load(keys, "<SHORTCUTS version='1'/>"));
     SongView song(window, &data, "test");
     data.songX_ = 1;
+    data.songY_ = 4;
+    data.songOffset_ = 16;
     Player &player = *Player::GetInstance();
     player.SetSequencerMode(SM_SONG);
     song.ProcessButtonMask(EPBM_B | EPBM_LEFT | EPBM_RIGHT, true);
@@ -806,11 +915,82 @@ static void CheckSongTransport(TestWindow &window, ViewData &data,
     ExpectSongRequest(song, EPBM_SELECT | EPBM_UP, 1, 1, false, false);
     song.ProcessButtonMask(EPBM_L | EPBM_B, true);
     song.ProcessButtonMask(EPBM_RIGHT, true);
-    ExpectSongRequest(song, EPBM_L | EPBM_START, 1, 2, false, false);
+    song.ProcessButtonMask(EPBM_DOWN, true);
+    selectionRequests.clear();
+    song.ProcessButtonMask(EPBM_L | EPBM_START, true);
+    ExpectSelectionRequest(PM_SONG, 20, 21, 1, 2);
     ExpectSongRequest(song, EPBM_SELECT | EPBM_DOWN, 1, 2, true, false);
     songRequests.clear();
     song.ProcessButtonMask(EPBM_R | EPBM_START, true);
     assert(songRequests.empty());
+}
+
+static void Advance(Player &player, int steps) {
+    for (int step = 0; step < steps; ++step)
+        player.Update(player, 0);
+}
+
+static void CheckSelectionPlayback(TestAudio &audio) {
+    audio.Insert(new TestAudioOut);
+    ViewData data(new Project);
+    Player *player = Player::GetInstance();
+    assert(player->Init(data.project_, &data));
+    player->SetSequencerMode(SM_LIVE);
+    Groove::GetInstance()->Clear();
+    Groove::GetInstance()->GetGrooveData(0)[0] = 1;
+    Groove::GetInstance()->GetGrooveData(0)[1] = 1;
+
+    Chain &chain = *data.song_->chain_;
+    chain.data_[0] = 0;
+    chain.data_[16] = 1;
+    chain.data_[32 + 1] = 2;
+    chain.data_[32 + 3] = 3;
+    chain.data_[32 + 4] = 4;
+    unsigned char *song = data.song_->data_;
+    song[254 * SONG_CHANNEL_COUNT] = 0; // Unselected track.
+    song[254 * SONG_CHANNEL_COUNT + 1] = 0;
+    song[255 * SONG_CHANNEL_COUNT + 1] = 1;
+    song[255 * SONG_CHANNEL_COUNT + 2] =
+        1; // Blank at the top of the selection.
+
+    data.songX_ = 1;
+    data.songY_ = 14;
+    data.songOffset_ = 240;
+    player->Start(PM_CHAIN, false);
+    assert(player->IsRunning());
+    __real__ZN6Player22OnSelectionStartButtonE8PlayModeiiii(player, PM_SONG,
+                                                            254, 255, 1, 2);
+    assert(!player->IsChannelPlaying(0) && player->IsChannelPlaying(1) &&
+           player->IsChannelPlaying(2));
+    assert(data.songPlayPos_[1] == 254 && data.songPlayPos_[2] == 255);
+    Advance(*player, 17);
+    assert(data.songPlayPos_[1] == 255 && data.songPlayPos_[2] == 255);
+    Advance(*player, 16);
+    assert(player->IsRunning() && data.songPlayPos_[1] == 254);
+    __real__ZN6Player22OnSelectionStartButtonE8PlayModeiiii(player, PM_SONG,
+                                                            254, 255, 1, 2);
+    assert(!player->IsRunning() && player->GetSequencerMode() == SM_LIVE);
+
+    data.currentChain_ = 2;
+    __real__ZN6Player22OnSelectionStartButtonE8PlayModeiiii(player, PM_CHAIN, 1,
+                                                            3, 0, 0);
+    assert(data.chainPlayPos_[0] == 1 && data.currentPlayPhrase_[0] == 2);
+    Advance(*player, 17);
+    assert(data.chainPlayPos_[0] == 3);
+    Advance(*player, 16);
+    assert(player->IsRunning() && data.chainPlayPos_[0] == 1);
+    player->Stop();
+
+    data.currentPhrase_ = 3;
+    __real__ZN6Player22OnSelectionStartButtonE8PlayModeiiii(player, PM_PHRASE,
+                                                            5, 7, 0, 0);
+    assert(data.currentPlayPhrase_[0] == 3 && data.phrasePlayPos_[0] == 5);
+    Advance(*player, 3);
+    assert(data.phrasePlayPos_[0] == 7);
+    Advance(*player, 1);
+    assert(player->IsRunning() && data.phrasePlayPos_[0] == 5);
+    player->Stop();
+    player->Reset();
 }
 
 int main() {
@@ -897,13 +1077,17 @@ int main() {
     Reset(data);
     chain[0] = 1;
     chain[1] = 2;
+    assert(Load(configured, "<SHORTCUTS version='1'>"
+                            "<BIND action='chain.selection_increase_fine' "
+                            "keys='R+UP' event='press'/>"
+                            "</SHORTCUTS>"));
     {
         TestChain view(window, &data);
         view.ProcessButtonMask(EPBM_L | EPBM_B, true);
         view.ProcessButtonMask(EPBM_DOWN,
                                true); // non-clone event starts selection
         assert(view.Mode() == VM_SELECTION && view.Selection().Bottom() == 1);
-        view.ProcessButtonMask(EPBM_A | EPBM_RIGHT, true);
+        view.ProcessButtonMask(EPBM_R | EPBM_UP, true);
         assert(chain[0] == 2 && chain[1] == 3);
         view.ProcessButtonMask(EPBM_B, true);
         assert(view.Mode() == VM_NORMAL && data.chainRow_ == 0);
@@ -922,6 +1106,7 @@ int main() {
         view.ProcessButtonMask(EPBM_L | EPBM_A, true);
         assert(chain[6] == 6 && chain[7] == 7);
     }
+    configured = Shortcuts();
     Reset(data);
     {
         TestChain view(window, &data);
@@ -971,10 +1156,16 @@ int main() {
             view.ProcessButtonMask(0, true);
         }
         playCalls = 0;
+        selectionRequests.clear();
         view.ProcessButtonMask(EPBM_START, true);
-        assert(playCalls == 1 && !playFromStart);
+        if (selection) {
+            ExpectSelectionRequest(PM_CHAIN, 0, 0, 0, 0);
+            assert(playCalls == 0);
+        } else {
+            assert(playCalls == 1 && !playFromStart);
+        }
         view.ProcessButtonMask(EPBM_R | EPBM_START, true);
-        assert(playCalls == 2 && playFromStart);
+        assert(playCalls == (selection ? 1 : 2) && playFromStart);
     }
     Reset(data);
     {
@@ -1091,6 +1282,7 @@ int main() {
     CheckPhraseNavigation(window, data, configured, true);
     CheckSongTransport(window, data, configured);
     CheckSongMovement(window, data, configured);
+    CheckSelectionMoves(window, data, configured);
     CheckSongClone(window, data, configured, false);
     CheckSongClone(window, data, configured, true);
     assert(Load(configured, "<SHORTCUTS version='1'>"
@@ -1134,5 +1326,6 @@ int main() {
         for (int selection = 0; selection < 2; ++selection)
             CheckSongChannels(window, data, configured, remapped, selection);
     UIController::GetInstance()->Reset();
+    CheckSelectionPlayback(audio);
     return 0;
 }

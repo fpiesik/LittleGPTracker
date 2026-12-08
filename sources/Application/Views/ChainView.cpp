@@ -1,6 +1,7 @@
 #include "ChainView.h"
 #include "Application/Controllers/Shortcuts.h"
 #include "Application/Utils/char.h"
+#include "SelectionMove.h"
 #include "System/Console/Trace.h"
 #include "UIController.h"
 
@@ -384,11 +385,24 @@ void ChainView::switchSoloMode() {
 };
 
 void ChainView::ProcessButtonMask(unsigned short mask, bool pressed) {
+    const Shortcuts &shortcuts = Shortcuts::Get();
+    if (clipboard_.active_ &&
+        shortcuts.Matches(Shortcuts::ChainSelectionCancel, mask, pressed)) {
+        const GUIRect selection = getSelectionRect();
+        clipboard_.active_ = false;
+        viewMode_ = VM_NORMAL;
+        updateCursor(selection.Left() - viewData_->chainCol_,
+                     selection.Top() - viewData_->chainRow_);
+        return;
+    }
+    if (mask == EPBM_A_TAP)
+        return;
+
     if (mask == EPBM_SELECT_TAP) {
         const Shortcuts::Action action = clipboard_.active_
             ? Shortcuts::ChainSelectionExtend
             : Shortcuts::ChainBeginCloneSelection;
-        if (!Shortcuts::Get().Matches(action, mask, pressed))
+        if (!shortcuts.Matches(action, mask, pressed))
             return;
         if (clipboard_.active_) {
             extendSelection(true);
@@ -399,7 +413,6 @@ void ChainView::ProcessButtonMask(unsigned short mask, bool pressed) {
         mask = 0;
     }
 
-    const Shortcuts &shortcuts = Shortcuts::Get();
     if (!pressed) {
         if (viewMode_ == VM_MUTEON) {
             if (shortcuts.Matches(Shortcuts::ChainMuteRelease, mask, pressed)) {
@@ -556,6 +569,23 @@ void ChainView::processNormalButtonMask(unsigned short mask) {
 }
 
 void ChainView::processSelectionButtonMask(unsigned short mask) {
+    GUIPoint delta =
+        SelectionMoveDirection(Shortcuts::ChainSelectionMoveLeft, mask);
+    if (delta._x || delta._y) {
+        Chain &chain = *viewData_->song_->chain_;
+        int start = 16 * viewData_->currentChain_;
+        const SelectionColumn columns[] = {
+            SelectionColumn(chain.data_ + start, uchar(0xff)),
+            SelectionColumn(chain.transpose_ + start, uchar(0)),
+        };
+        if (delta._y &&
+            MoveSelection(getSelectionRect(), columns, 2, 16, delta)) {
+            clipboard_.row_ += delta._y;
+            updateCursor(0, delta._y);
+        }
+        return;
+    }
+
     const Shortcuts &shortcuts = Shortcuts::Get();
     Player *player = Player::GetInstance();
     if (shortcuts.Matches(Shortcuts::ChainSelectionCopy, mask, true)) {
@@ -628,9 +658,12 @@ void ChainView::processSelectionButtonMask(unsigned short mask) {
     if (shortcuts.Matches(Shortcuts::ChainSelectionRight, mask, true)) {
         updateCursor(1, 0);
     }
-    if (shortcuts.Matches(Shortcuts::ChainSelectionPlay, mask, true)) {
-        player->OnStartButton(PM_CHAIN, viewData_->songX_, false,
-                              viewData_->chainRow_);
+    if (clipboard_.active_ &&
+        shortcuts.Matches(Shortcuts::ChainSelectionPlay, mask, true)) {
+        const GUIRect selection = getSelectionRect();
+        const int channel = viewData_->songX_;
+        player->OnSelectionStartButton(PM_CHAIN, selection.Top(),
+                                       selection.Bottom(), channel, channel);
     }
 }
 

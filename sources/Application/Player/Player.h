@@ -66,6 +66,8 @@ public:
     void OnStartButton(PlayMode origin, unsigned int from,
                        bool startFromLastPos, unsigned char chainPos);
     void OnSongStartButton(unsigned int from,unsigned int to,bool requestStop,bool forceImmediate) ;
+    void OnSelectionStartButton(PlayMode mode, int firstRow, int lastRow,
+                                int firstChannel, int lastChannel);
 
     bool IsRunning();
     // Sequenced playback, excluding single-note audition.
@@ -128,6 +130,16 @@ protected:
     bool findPlayable(uchar *row, int col, uchar chainPos = 0);
 
   private:
+    struct Selection {
+        int firstRow, lastRow;
+        int firstChannel, lastChannel;
+    };
+
+    void start(PlayMode mode, bool forceSongMode, const Selection *selection);
+    void startChannels(int songRow);
+    void startSelection(const Selection &selection, int songRow);
+    void updateSelectionPosition(int row, int channel, int hop = -1);
+
     PlayerMixer *mixer_ ;
 	ViewData *viewData_ ;
 	Project *project_ ;
@@ -135,10 +147,12 @@ protected:
 	SequencerMode sequencerMode_ ;
 	PlayMode mode_ ;
 	bool isRunning_ ;
+    int selectionFirstRow_;
+    int selectionLastRow_; // Inclusive. Negative for normal playback.
 
-	unsigned long startClock_ ;    // .Used to time display live queued chains
-								   //  for blinking effect
-	unsigned long now_ ;
+    unsigned long startClock_; // .Used to time display live queued chains
+                               //  for blinking effect
+    unsigned long now_ ;
 	int lastPercentage_ ;
 	int lastBeatCount_ ;
 	unsigned char lastSongPos_ ;

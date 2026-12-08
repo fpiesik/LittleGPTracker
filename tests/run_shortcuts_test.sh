@@ -24,12 +24,14 @@ for test_name in shortcuts mixer_shortcuts fx_shortcuts table_shortcuts chain_sh
         link_flags+=(-Wl,--wrap=_ZN6Player13OnStartButtonE8PlayModejbh)
     fi
     if [[ $test_name == chain_shortcuts ]]; then
-        link_flags+=(-Wl,--wrap=_ZN6Player17OnSongStartButtonEjjbb)
+        link_flags+=(-Wl,--wrap=_ZN6Player17OnSongStartButtonEjjbb
+                    -Wl,--wrap=_ZN6Player22OnSelectionStartButtonE8PlayModeiiii)
     fi
     if [[ $test_name == table_shortcuts ]]; then
         link_flags+=(-Wl,--wrap=_ZN6Player4StopEv,--wrap=_ZN6Player9IsRunningEv
                     -Wl,--wrap=_ZN4View7DoModalEP9ModalViewPFvRS_RS0_E
-                    -Wl,--wrap=_ZN6Player14StartStreamingERK4Path,--wrap=_ZN6Player13StopStreamingEv
+                    -Wl,--wrap=_ZN6Player14StartStreamingERK4PathRK19AudioFileStreamLoop
+                    -Wl,--wrap=_ZN6Player13StopStreamingEv
                     -Wl,--wrap=_ZN10SamplePool12ImportSampleER4Path)
     fi
     g++ -std=gnu++03 -g -Wall -DPLATFORM_X64 -D_64BIT -DSDL2 -DLGPT_PLAITS \

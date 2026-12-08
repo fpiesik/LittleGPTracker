@@ -1,4 +1,5 @@
 #include "SongView.h"
+#include "SelectionMove.h"
 #if defined(PLATFORM_X64)
 #include "Adapters/SDL2/Audio/SDLAudioDriver.h"
 #endif
@@ -451,25 +452,23 @@ void SongView::switchSoloMode() {
 };
 
 void SongView::onStart() {
-    // Always play with zero offset in chains when in SongView
-    viewData_->chainRow_ = 0;
     Player *player = Player::GetInstance();
-    unsigned char from = viewData_->songX_;
-    unsigned char to = from;
     if (clipboard_.active_) {
-        GUIRect r = getSelectionRect();
-        from = r.Left();
-        to = r.Right();
+        const GUIRect selection = getSelectionRect();
+        player->OnSelectionStartButton(PM_SONG, selection.Top(),
+                                       selection.Bottom(), selection.Left(),
+                                       selection.Right());
+    } else {
+        viewData_->chainRow_ = 0;
+        const int channel = viewData_->songX_;
+        player->OnSongStartButton(channel, channel, false, false);
     }
-    int renderMode = viewData_->renderMode_;
-    if (renderMode > 0 && !player->IsRunning()) {
-        viewData_->isRendering_ = true;
-        View::SetNotification("Rendering started!");
-    } else if (viewData_->isRendering_ && player->IsRunning()) {
-        viewData_->isRendering_ = false;
-        View::SetNotification("Rendering done!");
+    const bool rendering = viewData_->renderMode_ > 0 && player->IsRunning();
+    if (rendering != viewData_->isRendering_) {
+        viewData_->isRendering_ = rendering;
+        View::SetNotification(rendering ? "Rendering started!"
+                                        : "Rendering done!");
     }
-    player->OnSongStartButton(from, to, false, false);
 };
 
 void SongView::startCurrentRow() {
@@ -734,11 +733,25 @@ void SongView::processMovement(unsigned int movements) {
  ******************************************************/
 
 void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
+    const Shortcuts &keys = Shortcuts::Get();
+    if (clipboard_.active_ &&
+        keys.Matches(Shortcuts::SongSelectionCancel, mask, pressed)) {
+        const GUIRect selection = getSelectionRect();
+        clipboard_.active_ = false;
+        viewMode_ = VM_NORMAL;
+        updateCursor(selection.Left() - viewData_->songX_,
+                     selection.Top() - viewData_->songOffset_ -
+                         viewData_->songY_);
+        return;
+    }
+    if (mask == EPBM_A_TAP)
+        return;
+
     if (mask == EPBM_SELECT_TAP) {
         const Shortcuts::Action action = clipboard_.active_
             ? Shortcuts::SongSelectionExtend
             : Shortcuts::SongBeginCloneSelection;
-        if (!Shortcuts::Get().Matches(action, mask, pressed))
+        if (!keys.Matches(action, mask, pressed))
             return;
         if (clipboard_.active_) {
             extendSelection(true);
@@ -749,7 +762,6 @@ void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
         mask = 0;
     }
 
-    const Shortcuts &keys = Shortcuts::Get();
     if (!pressed) {
         if (viewMode_ == VM_MUTEON &&
             songMatches(Shortcuts::SongMuteRelease, mask, false))
@@ -768,6 +780,8 @@ void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
              songMatches(Shortcuts::SongDeepClone, mask))
         sequence = Shortcuts::SongDeepClone;
 
+    const GUIPoint selectionMove =
+        SelectionMoveDirection(Shortcuts::SongSelectionMoveLeft, mask);
 #if defined(PLATFORM_X64)
     if (Shortcuts::Get().Matches(Shortcuts::SongRecord, mask, pressed)) {
         if (Player::GetInstance()->IsRunning() || viewData_->renderMode_ != 0) {
@@ -783,7 +797,9 @@ void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
     if (mask & EPBM_SELECT) {
         bool selection = clipboard_.active_ || viewMode_ == VM_SELECTION ||
                          viewMode_ == VM_CLONE;
-        if (sequence == Shortcuts::Count && !songMovements(mask, selection) &&
+        if (sequence == Shortcuts::Count &&
+            !(selection && (selectionMove._x || selectionMove._y)) &&
+            !songMovements(mask, selection) &&
             songChannelAction(mask, selection) == NoChannelAction &&
             !songTransport(mask, selection) &&
             !songViewSwitches(mask, selection) && !songEdits(mask, selection) &&
@@ -822,6 +838,25 @@ void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
             saveX_ = clipboard_.x_;
             saveY_ = clipboard_.y_;
             saveOffset_ = clipboard_.offset_;
+        }
+        if ((selectionMove._x || selectionMove._y) &&
+            sequence == Shortcuts::Count) {
+            GUIPoint delta = selectionMove;
+            SelectionColumn columns[SONG_CHANNEL_COUNT];
+            for (int x = 0; x < SONG_CHANNEL_COUNT; ++x)
+                columns[x] = SelectionColumn(viewData_->song_->data_ + x,
+                                             uchar(0xff), SONG_CHANNEL_COUNT);
+            if (MoveSelection(getSelectionRect(), columns, SONG_CHANNEL_COUNT,
+                              SONG_ROW_COUNT, delta)) {
+                clipboard_.x_ += delta._x;
+                int anchorY = clipboard_.y_ + clipboard_.offset_ + delta._y;
+                clipboard_.offset_ =
+                    std::max(anchorY - songRowCount_ + 1,
+                             std::min(anchorY, clipboard_.offset_));
+                clipboard_.y_ = anchorY - clipboard_.offset_;
+                updateCursor(delta._x, delta._y);
+            }
+            return;
         }
         processMovement(songMovements(mask, true));
         processSelectionButtonMask(mask);

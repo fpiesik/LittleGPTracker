@@ -6,6 +6,7 @@
 #include "Application/Utils/char.h"
 #include "Application/Views/CommandSelectorCommon.h"
 #include "Application/Views/ModalDialogs/CommandSelectorModal.h"
+#include "SelectionMove.h"
 
 #define FCC_EDIT MAKE_FOURCC('T', 'B', 'E', 'D')
 
@@ -110,12 +111,12 @@ void TableView::fillClipboardData() {
 
 void TableView::extendSelection(bool cancelWhenFull) {
     GUIRect rect = getSelectionRect();
-    if (rect.Left() > 0 || rect.Right() < 6) {
+    if (rect.Left() > 0 || rect.Right() < 5) {
         if (col_ < clipboard_.col_) {
             col_ = 0;
-            clipboard_.col_ = 6;
+            clipboard_.col_ = 5;
         } else {
-            col_ = 6;
+            col_ = 5;
             clipboard_.col_ = 0;
         }
         isDirty_ = true;
@@ -605,11 +606,23 @@ void TableView::pasteLast() {
 };
 
 void TableView::ProcessButtonMask(unsigned short mask, bool pressed) {
+    const Shortcuts &keys = Shortcuts::Get();
+    if (clipboard_.active_ &&
+        keys.Matches(Shortcuts::TableSelectionCancel, mask, pressed)) {
+        const GUIRect selection = getSelectionRect();
+        clipboard_.active_ = false;
+        viewMode_ = VM_NORMAL;
+        updateCursor(selection.Left() - col_, selection.Top() - row_);
+        return;
+    }
+    if (mask == EPBM_A_TAP)
+        return;
+
     if (mask == EPBM_SELECT_TAP) {
         const Shortcuts::Action action = clipboard_.active_
             ? Shortcuts::TableSelectionExtend
             : Shortcuts::TableSelect;
-        if (!Shortcuts::Get().Matches(action, mask, pressed))
+        if (!keys.Matches(action, mask, pressed))
             return;
         if (clipboard_.active_) {
             extendSelection(true);
@@ -725,6 +738,28 @@ void TableView::processNormalButtonMask(unsigned short mask) {
 }
 
 void TableView::processSelectionButtonMask(unsigned short mask) {
+    GUIPoint delta =
+        SelectionMoveDirection(Shortcuts::TableSelectionMoveLeft, mask);
+    if (delta._x || delta._y) {
+        Table &table =
+            TableHolder::GetInstance()->GetTable(viewData_->currentTable_);
+        const SelectionColumn columns[] = {
+            SelectionColumn(table.cmd1_, FourCC(I_CMD_NONE)),
+            SelectionColumn(table.param1_, ushort(0)),
+            SelectionColumn(table.cmd2_, FourCC(I_CMD_NONE)),
+            SelectionColumn(table.param2_, ushort(0)),
+            SelectionColumn(table.cmd3_, FourCC(I_CMD_NONE)),
+            SelectionColumn(table.param3_, ushort(0)),
+        };
+        delta._x *= 2;
+        if (MoveSelection(getSelectionRect(), columns, 6, TABLE_STEPS, delta)) {
+            clipboard_.col_ += delta._x;
+            clipboard_.row_ += delta._y;
+            updateCursor(delta._x, delta._y);
+        }
+        return;
+    }
+
     const Shortcuts &shortcuts = Shortcuts::Get();
     Player *player = Player::GetInstance();
     if (shortcuts.Matches(Shortcuts::TableSelectionExtend, mask, true)) {

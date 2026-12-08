@@ -387,6 +387,26 @@ const DefaultBinding defaults[] = {
     {"phrase.next_table", "A", "LEFT+DOWN+RIGHT+UP+L+B+R+START+SELECT", true},
     {"phrase.clone_instrument", "L+A", "", true},
     {"phrase.clone_table", "L+A", "", true},
+    {"song.selection_move_left", "A+LEFT", "B+L+R+SELECT+START", true},
+    {"song.selection_move_right", "A+RIGHT", "B+L+R+SELECT+START", true},
+    {"song.selection_move_up", "A+UP", "B+L+R+SELECT+START", true},
+    {"song.selection_move_down", "A+DOWN", "B+L+R+SELECT+START", true},
+    {"chain.selection_move_left", "A+LEFT", "B+L+R+SELECT+START", true},
+    {"chain.selection_move_right", "A+RIGHT", "B+L+R+SELECT+START", true},
+    {"chain.selection_move_up", "A+UP", "B+L+R+SELECT+START", true},
+    {"chain.selection_move_down", "A+DOWN", "B+L+R+SELECT+START", true},
+    {"phrase.selection_move_left", "A+LEFT", "B+L+R+SELECT+START", true},
+    {"phrase.selection_move_right", "A+RIGHT", "B+L+R+SELECT+START", true},
+    {"phrase.selection_move_up", "A+UP", "B+L+R+SELECT+START", true},
+    {"phrase.selection_move_down", "A+DOWN", "B+L+R+SELECT+START", true},
+    {"table.selection_move_left", "A+LEFT", "B+L+R+SELECT+START", true},
+    {"table.selection_move_right", "A+RIGHT", "B+L+R+SELECT+START", true},
+    {"table.selection_move_up", "A+UP", "B+L+R+SELECT+START", true},
+    {"table.selection_move_down", "A+DOWN", "B+L+R+SELECT+START", true},
+    {"song.selection_cancel", "A", "", true},
+    {"chain.selection_cancel", "A", "", true},
+    {"phrase.selection_cancel", "A", "", true},
+    {"table.selection_cancel", "A", "", true},
 };
 const char *buttons[] = {"LEFT", "DOWN", "RIGHT", "UP",    "L",
                          "B",    "A",    "R",     "START", "SELECT"};
@@ -398,10 +418,24 @@ enum Group {
     SelectionCopy,
     SelectionCut,
     SelectionInterpolate,
+    SelectionPlay,
+    SelectionMoveLeft,
+    SelectionMoveRight,
+    SelectionMoveUp,
+    SelectionMoveDown,
+    SelectionCancel,
     GroupCount
 };
-const char *const groupNames[GroupCount] = {
-    "selection", "selection_copy", "selection_cut", "selection_interpolate"};
+const char *const groupNames[GroupCount] = {"selection",
+                                            "selection_copy",
+                                            "selection_cut",
+                                            "selection_interpolate",
+                                            "selection_play",
+                                            "selection_move_left",
+                                            "selection_move_right",
+                                            "selection_move_up",
+                                            "selection_move_down",
+                                            "selection_cancel"};
 const struct GroupMember {
     Group group;
     Shortcuts::Action action;
@@ -424,7 +458,41 @@ const struct GroupMember {
     {SelectionCut, Shortcuts::PhraseSelectionCut},
     {SelectionInterpolate, Shortcuts::TableSelectionInterpolate},
     {SelectionInterpolate, Shortcuts::PhraseSelectionInterpolate},
+    {SelectionPlay, Shortcuts::SongSelectionPlay},
+    {SelectionPlay, Shortcuts::ChainSelectionPlay},
+    {SelectionPlay, Shortcuts::PhraseSelectionPlay},
+    {SelectionMoveLeft, Shortcuts::SongSelectionMoveLeft},
+    {SelectionMoveRight, Shortcuts::SongSelectionMoveRight},
+    {SelectionMoveUp, Shortcuts::SongSelectionMoveUp},
+    {SelectionMoveDown, Shortcuts::SongSelectionMoveDown},
+    {SelectionMoveLeft, Shortcuts::ChainSelectionMoveLeft},
+    {SelectionMoveRight, Shortcuts::ChainSelectionMoveRight},
+    {SelectionMoveUp, Shortcuts::ChainSelectionMoveUp},
+    {SelectionMoveDown, Shortcuts::ChainSelectionMoveDown},
+    {SelectionMoveLeft, Shortcuts::PhraseSelectionMoveLeft},
+    {SelectionMoveRight, Shortcuts::PhraseSelectionMoveRight},
+    {SelectionMoveUp, Shortcuts::PhraseSelectionMoveUp},
+    {SelectionMoveDown, Shortcuts::PhraseSelectionMoveDown},
+    {SelectionMoveLeft, Shortcuts::TableSelectionMoveLeft},
+    {SelectionMoveRight, Shortcuts::TableSelectionMoveRight},
+    {SelectionMoveUp, Shortcuts::TableSelectionMoveUp},
+    {SelectionMoveDown, Shortcuts::TableSelectionMoveDown},
+    {SelectionCancel, Shortcuts::SongSelectionCancel},
+    {SelectionCancel, Shortcuts::ChainSelectionCancel},
+    {SelectionCancel, Shortcuts::PhraseSelectionCancel},
+    {SelectionCancel, Shortcuts::TableSelectionCancel},
 };
+
+unsigned short SelectionCancelMask(int action, unsigned short buttons) {
+    if (action >= Shortcuts::SongSelectionCancel &&
+        action <= Shortcuts::TableSelectionCancel) {
+        if (buttons == EPBM_A)
+            return EPBM_A_TAP;
+        if (buttons == EPBM_SELECT)
+            return EPBM_SELECT_TAP;
+    }
+    return buttons;
+}
 
 bool ParseMask(const char *text, unsigned short &mask) {
     mask = 0;
@@ -456,6 +524,7 @@ bool ParseMask(const char *text, unsigned short &mask) {
 Shortcuts::Shortcuts() {
     for (int i = 0; i < Count; ++i) {
         ParseMask(defaults[i].required, bindings_[i].required);
+        bindings_[i].required = SelectionCancelMask(i, bindings_[i].required);
         ParseMask(defaults[i].forbidden, bindings_[i].forbidden);
         bindings_[i].pressed = defaults[i].pressed;
     }
@@ -571,6 +640,7 @@ bool Shortcuts::Load(const TiXmlElement *root, std::string &error) {
             error = std::string("Unsupported event for shortcut: ") + action;
             return false;
         }
+        binding.required = SelectionCancelMask(index, binding.required);
     }
     for (size_t i = 0; i < sizeof(groupMembers) / sizeof(*groupMembers); ++i) {
         const GroupMember &member = groupMembers[i];
@@ -585,7 +655,7 @@ bool Shortcuts::Load(const TiXmlElement *root, std::string &error) {
             binding.forbidden &= ~required;
         binding.required = member.group == Selection && required == EPBM_SELECT
                                ? static_cast<unsigned short>(EPBM_SELECT_TAP)
-                               : required;
+                               : SelectionCancelMask(member.action, required);
     }
     *this = candidate;
     return true;
@@ -609,6 +679,8 @@ unsigned short Shortcuts::RemainingButtons(Action action,
 }
 
 std::string Shortcuts::KeyNames(Action action) const {
+    if (bindings_[action].required == EPBM_A_TAP)
+        return "A";
     if (bindings_[action].required == EPBM_SELECT_TAP)
         return "SELECT";
     std::string result;

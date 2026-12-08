@@ -33,7 +33,8 @@ enum GUIEventPadButtonMasks {
     EPBM_SELECT = 512,
     EPBM_DOUBLE_A = 1024,
     EPBM_DOUBLE_B = 2048,
-    EPBM_SELECT_TAP = 4096
+    EPBM_SELECT_TAP = 4096,
+    EPBM_A_TAP = 8192
 };
 
 enum ViewType {

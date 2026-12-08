@@ -7,6 +7,11 @@ Unreleased
     Fix loading shortcuts.xml from the executable directory at startup.
     Allow shared shortcuts for selecting, copying, cutting and interpolating
     selections in the tracker views, with per-view overrides in shortcuts.xml.
+    Move active selections with A and the arrow buttons in Song, Chain, Phrase
+    and Table, skipping occupied cells when the full selection fits beyond them.
+    End a selection with a short A tap and place the cursor at its top-left cell.
+    Loop the selected range from the beginning with START in Song, Chain and
+    Phrase.
     Keep remaining Chains at their Song positions when cutting a cell or selection.
     Round Sample Editor selection, loop and marker Pos values at the selected
     hexadecimal digit with B+A; move marker deletion from Pos to Mark.

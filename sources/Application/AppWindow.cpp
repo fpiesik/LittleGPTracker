@@ -114,8 +114,8 @@ AppWindow::AppWindow(I_GUIWindowImp &imp) : GUIWindow(imp) {
     _lastA = 0;
     _lastB = 0;
     _mask = 0;
-    selectTapArmed_ = false;
-    selectPressedAt_ = 0;
+    tapButton_ = 0;
+    tapPressedAt_ = 0;
     shortPressMs_ = 250;
     const char *tapMs = Config::GetInstance()->GetValue("SHORT_PRESS_MS");
     if (tapMs) {
@@ -647,11 +647,11 @@ bool AppWindow::onEvent(GUIEvent &event) {
 
     case ET_PADBUTTONDOWN:
 
-        if (v == EPBM_SELECT && !_mask) {
-            selectTapArmed_ = true;
-            selectPressedAt_ = SDL_GetTicks();
-        } else if (v != EPBM_SELECT) {
-            selectTapArmed_ = false;
+        if (!_mask && (v == EPBM_SELECT || v == EPBM_A)) {
+            tapButton_ = v;
+            tapPressedAt_ = SDL_GetTicks();
+        } else if (v != tapButton_) {
+            tapButton_ = 0;
         }
         _mask |= v;
         if (_currentView)
@@ -663,14 +663,15 @@ bool AppWindow::onEvent(GUIEvent &event) {
         _mask &= (0xFFFF - v);
         if (_currentView)
             _currentView->ProcessButton(_mask, false);
-        if (v == EPBM_SELECT) {
-            const bool tap = selectTapArmed_ && !_mask &&
-                             SDL_GetTicks() - selectPressedAt_ <= shortPressMs_;
-            selectTapArmed_ = false;
+        if (v == tapButton_) {
+            const bool tap =
+                !_mask && SDL_GetTicks() - tapPressedAt_ <= shortPressMs_;
+            tapButton_ = 0;
             if (tap && _currentView &&
                 (_currentView == _songView || _currentView == _chainView ||
                  _currentView == _phraseView || _currentView == _tableView))
-                _currentView->ProcessButton(EPBM_SELECT_TAP, true);
+                _currentView->ProcessButton(
+                    v == EPBM_A ? EPBM_A_TAP : EPBM_SELECT_TAP, true);
         }
         break;
 

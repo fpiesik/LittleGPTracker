@@ -17,6 +17,8 @@
 Player::Player() {
 
     isRunning_ = false;
+    selectionFirstRow_ = 0;
+    selectionLastRow_ = -1;
     viewData_=0;
 	mixer_=new PlayerMixer();
 
@@ -82,10 +84,22 @@ bool Player::IsChannelMuted(int channel) {
 }
 
 void Player::Start(PlayMode mode, bool forceSongMode) {
+    start(mode, forceSongMode, 0);
+}
+
+void Player::start(PlayMode mode, bool forceSongMode,
+                   const Selection *selection) {
 
     mixer_->Lock();
 
     lastBeatCount_ = 0;
+    selectionLastRow_ = selection ? selection->lastRow : -1;
+    if (selection) {
+        selectionFirstRow_ = selection->firstRow;
+        retrigAllImmediate_ = false;
+        for (int i = 0; i < SONG_CHANNEL_COUNT; ++i)
+            liveQueueingMode_[i] = QM_NONE;
+    }
 
     // Get start time for clock
 
@@ -130,7 +144,31 @@ void Player::Start(PlayMode mode, bool forceSongMode) {
     MidiService *ms = MidiService::GetInstance();
     ms->OnPlayerStart();
 
-    switch (viewData_->playMode_) {
+    if (selection)
+        startSelection(*selection, playPos);
+    else
+        startChannels(playPos);
+
+    ProcessCommands();
+
+    // A command on the first step can stop playback before startup completes.
+    if (selection && selectionLastRow_ < 0) {
+        mixer_->Unlock();
+        return;
+    }
+
+    startTime_ = mixer_->GetAudioOut()->GetStreamTime();
+
+    SetChanged();
+    PlayerEvent pe(PET_START);
+    NotifyObservers(&pe);
+
+    isRunning_ = true; // keep last !!!!
+    mixer_->Unlock();
+}
+
+void Player::startChannels(int playPos) {
+    switch (mode_) {
     case PM_SONG: {
         for (int i = 0; i < SONG_CHANNEL_COUNT; i++) {
             mixer_->StartChannel(i);
@@ -167,21 +205,28 @@ void Player::Start(PlayMode mode, bool forceSongMode) {
 	    // uses hop for PhrasePos
 	    updateSongPos(playPos, currentChannel, currentChainPos, currentPhrasePos);
 	} break;
-		default:
-            NInvalid;
-            break;
+    default:
+        NInvalid;
+        break;
+    }
+}
+
+void Player::startSelection(const Selection &selection, int songRow) {
+    for (int channel = selection.firstChannel; channel <= selection.lastChannel;
+         ++channel) {
+        mixer_->StartChannel(channel);
+        if (mode_ != PM_SONG) {
+            viewData_->songPlayPos_[channel] = songRow;
+            viewData_->currentPlayChain_[channel] = viewData_->currentChain_;
         }
-
-        ProcessCommands();
-
-        startTime_ = mixer_->GetAudioOut()->GetStreamTime();
-
-        SetChanged();
-        PlayerEvent pe(PET_START);
-        NotifyObservers(&pe);
-
-        isRunning_ = true; // keep last !!!!
-        mixer_->Unlock();
+        if (mode_ == PM_PHRASE) {
+            viewData_->chainPlayPos_[channel] = viewData_->chainRow_;
+            viewData_->currentPlayPhrase_[channel] = viewData_->currentPhrase_;
+            updatePhrasePos(selectionFirstRow_, channel);
+        } else {
+            updateSelectionPosition(selectionFirstRow_, channel);
+        }
+    }
 }
 
 void Player::Stop() {
@@ -196,6 +241,7 @@ void Player::Stop() {
 
     SyncMaster::GetInstance()->Stop();
     isRunning_ = false;
+    selectionLastRow_ = -1;
     SetChanged();
 	PlayerEvent pe(PET_STOP);
 	NotifyObservers(&pe);
@@ -265,7 +311,7 @@ char *Player::GetLiveIndicator(int channel) {
 }
 
 void Player::SetSequencerMode(SequencerMode mode) {
-    if (isRunning_) {
+    if (isRunning_ && selectionLastRow_ < 0) {
         switch (mode) {
         case SM_LIVE:
             mode_ = PM_LIVE;
@@ -284,32 +330,54 @@ bool Player::IsChannelPlaying(int channel) {
     return mixer_->IsChannelPlaying(channel);
 }
 
+void Player::OnSelectionStartButton(PlayMode mode, int firstRow, int lastRow,
+                                    int firstChannel, int lastChannel) {
+    if (selectionLastRow_ >= 0) {
+        Stop();
+        return;
+    }
+    if (IsPlaying())
+        Stop();
+    const Selection selection = {firstRow, lastRow, firstChannel, lastChannel};
+    start(mode, false, &selection);
+}
+
 // Handles start button on any screen BUT the song screen
 
 void Player::OnStartButton(PlayMode origin,unsigned int from,bool startFromPrevious,unsigned char chainPos) {
 
-	switch(GetSequencerMode()) {
+    if (selectionLastRow_ >= 0) {
+        Stop();
+        return;
+    }
 
-        case SM_SONG:
+    switch (GetSequencerMode()) {
 
-			// If sequencer not running, start otherwise stop
+    case SM_SONG:
 
-			if (isRunning_ && viewData_->playMode_ != PM_AUDITION) {
-                Stop();
-            } else {
-				for (int i=0;i<SONG_CHANNEL_COUNT;i++) {
-                    liveQueueingMode_[i] = QM_NONE;
-                }
-				Start(origin,startFromPrevious);
+        // If sequencer not running, start otherwise stop
+
+        if (isRunning_ && viewData_->playMode_ != PM_AUDITION) {
+            Stop();
+        } else {
+            for (int i = 0; i < SONG_CHANNEL_COUNT; i++) {
+                liveQueueingMode_[i] = QM_NONE;
             }
-            break;
-		case SM_LIVE: // doesn't make much sense here
-            break;
+            Start(origin, startFromPrevious);
         }
+        break;
+    case SM_LIVE: // doesn't make much sense here
+        break;
+    }
 }
 
 // Handles start on song screen
 void Player::OnSongStartButton(unsigned int from,unsigned int to,bool requestStop,bool forceImmediate) {
+
+    if (selectionLastRow_ >= 0) {
+        Stop();
+        return;
+    }
 
     switch(GetSequencerMode()) {
 
@@ -744,6 +812,33 @@ void Player::triggerLiveChains() {
     }
 }
 
+// Skip empty slots within the selected rows, wrapping at their end.
+void Player::updateSelectionPosition(int row, int channel, int hop) {
+    for (int remaining = selectionLastRow_ - selectionFirstRow_ + 1;
+         remaining > 0; --remaining, ++row) {
+        if (row > selectionLastRow_) {
+            row = selectionFirstRow_;
+            hop = -1;
+        }
+        if (mode_ == PM_SONG) {
+            if (isPlayable(row, channel)) {
+                updateSongPos(row, channel, 0, hop);
+                return;
+            }
+        } else {
+            const int chain = viewData_->currentPlayChain_[channel];
+            if (viewData_->song_->chain_->data_[16 * chain + row] != 0xff) {
+                updateChainPos(row, channel, hop);
+                return;
+            }
+        }
+    }
+    viewData_->currentPlayPhrase_[channel] = 0xff;
+    timeToLive_[channel] = timeToStart_[channel] = 0;
+    TablePlayback::GetTablePlayback(channel).Stop();
+    mixer_->StopChannel(channel);
+}
+
 /********************************************************
  updateSongPos:
     sets current song position for a give channel. the
@@ -973,6 +1068,17 @@ void Player::moveToNextStep() {
             if (gs->TriggerChannel(i)) { // If groove says it is time to play
                 if (viewData_->currentPlayPhrase_[i] != 0xFF) {
                     int pos = (viewData_->phrasePlayPos_[i]) + 1;
+                    if (mode_ == PM_PHRASE && selectionLastRow_ >= 0) {
+                        if (pos <= selectionLastRow_) {
+                            int hop = getChannelHop(i, pos);
+                            if (hop >= 0)
+                                pos = hop;
+                        }
+                        if (pos < selectionFirstRow_ || pos > selectionLastRow_)
+                            pos = selectionFirstRow_;
+                        updatePhrasePos(pos, i);
+                        continue;
+                    }
                     if (pos != 16) {
                         int hop = getChannelHop(i, pos);
                         if (hop >= 0) {
@@ -1046,6 +1152,10 @@ void Player::moveToNextPhrase(int channel, int hop) {
 
     int chain = viewData_->currentPlayChain_[channel];
     int pos = (viewData_->chainPlayPos_[channel]) + 1;
+    if (mode_ == PM_CHAIN && selectionLastRow_ >= 0) {
+        updateSelectionPosition(pos, channel, hop);
+        return;
+    }
 
     // Look if there' any data at current position
     // which means we continue in the current chain
@@ -1078,6 +1188,11 @@ void Player::moveToNextPhrase(int channel, int hop) {
  ********************************************************/
 
 void Player::moveToNextChain(int channel, int hop) {
+    if (selectionLastRow_ >= 0) {
+        updateSelectionPosition(viewData_->songPlayPos_[channel] + 1, channel,
+                                hop);
+        return;
+    }
 
     // if there's unplaying channels queue they should be started
     // once all position have been updated

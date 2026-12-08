@@ -68,9 +68,11 @@ static bool Load(Shortcuts &s, const char *xml) {
 static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
     assert(Load(configured, "<SHORTCUTS version='1'>"
                             "<GROUP action='selection' keys='B+L'/>"
+                            "<GROUP action='selection_cancel' keys='A'/>"
                             "<GROUP action='selection_copy' keys='B'/>"
                             "<GROUP action='selection_cut' keys='A+L'/>"
                             "<GROUP action='selection_interpolate' keys='B+R'/>"
+                            "<GROUP action='selection_move_up' keys='A+UP'/>"
                             "</SHORTCUTS>"));
     for (int i = 0; i < Shortcuts::Count; ++i) {
         const Shortcuts::Action action = static_cast<Shortcuts::Action>(i);
@@ -79,14 +81,27 @@ static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
                 assert(configured.Matches(action, mask, pressed) ==
                        defaults.Matches(action, mask, pressed));
     }
+    assert(configured.KeyNames(Shortcuts::SongSelectionCancel) == "A");
+    assert(
+        configured.Matches(Shortcuts::SongSelectionCancel, EPBM_A_TAP, true));
+    assert(!configured.Matches(Shortcuts::SongSelectionCancel, EPBM_A, true));
+    assert(!configured.Matches(Shortcuts::SongSelectionCancel, EPBM_A | EPBM_UP,
+                               true));
 
     assert(Load(configured,
                 "<SHORTCUTS version='1'>"
                 "<BIND action='table.select' keys='R+SELECT' event='press'/>"
                 "<GROUP action='selection' keys='B+SELECT'/>"
+                "<GROUP action='selection_cancel' keys='SELECT'/>"
+                "<BIND action='table.selection_cancel' keys='L+UP' "
+                "event='press'/>"
                 "<GROUP action='selection_copy' keys='R'/>"
+                "<GROUP action='selection_play' keys='L+START'/>"
                 "<GROUP action='selection_cut' keys='A+SELECT'/>"
                 "<GROUP action='selection_interpolate' keys='L+UP'/>"
+                "<GROUP action='selection_move_up' keys='SELECT+UP'/>"
+                "<BIND action='table.selection_move_up' keys='R+UP' "
+                "event='press'/>"
                 "<BIND action='phrase.selection_copy' keys='B' event='press'/>"
                 "</SHORTCUTS>"));
 
@@ -98,6 +113,24 @@ static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
     assert(configured.KeyNames(Shortcuts::PhraseSelectionCopy) == "B");
     assert(configured.KeyNames(Shortcuts::SongPaste) == "L+A");
     assert(configured.KeyNames(Shortcuts::PhraseMute) == "B+R");
+    const unsigned short play = EPBM_L | EPBM_START;
+    assert(configured.Matches(Shortcuts::SongSelectionPlay, play, true));
+    assert(configured.Matches(Shortcuts::ChainSelectionPlay, play, true));
+    assert(configured.Matches(Shortcuts::PhraseSelectionPlay, play, true));
+    assert(!configured.Matches(Shortcuts::TableSelectionPlay, play, true));
+    assert(configured.Matches(Shortcuts::ChainSelectionCancel, EPBM_SELECT_TAP,
+                              true));
+    assert(
+        !configured.Matches(Shortcuts::ChainSelectionCancel, EPBM_A_TAP, true));
+    assert(configured.Matches(Shortcuts::TableSelectionCancel, EPBM_L | EPBM_UP,
+                              true));
+    const unsigned short moveUp = EPBM_SELECT | EPBM_UP;
+    assert(configured.Matches(Shortcuts::SongSelectionMoveUp, moveUp, true));
+    assert(configured.Matches(Shortcuts::ChainSelectionMoveUp, moveUp, true));
+    assert(configured.Matches(Shortcuts::PhraseSelectionMoveUp, moveUp, true));
+    assert(!configured.Matches(Shortcuts::TableSelectionMoveUp, moveUp, true));
+    assert(configured.Matches(Shortcuts::TableSelectionMoveUp, EPBM_R | EPBM_UP,
+                              true));
     assert(configured.Matches(Shortcuts::TableSelectionCopy, EPBM_R, true));
     assert(!configured.Matches(Shortcuts::TableSelectionCopy, EPBM_R | EPBM_L,
                                true));

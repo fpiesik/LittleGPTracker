@@ -6,9 +6,15 @@
 <SHORTCUTS version="1">
     <!-- Shared selection gestures. A view-specific BIND takes precedence. -->
     <GROUP action="selection" keys="SELECT" />
+    <GROUP action="selection_cancel" keys="A" />
     <GROUP action="selection_copy" keys="B+SELECT" />
     <GROUP action="selection_cut" keys="A+B" />
     <GROUP action="selection_interpolate" keys="B+R" />
+    <GROUP action="selection_play" keys="START" />
+    <GROUP action="selection_move_left" keys="A+LEFT" />
+    <GROUP action="selection_move_right" keys="A+RIGHT" />
+    <GROUP action="selection_move_up" keys="A+UP" />
+    <GROUP action="selection_move_down" keys="A+DOWN" />
     <BIND action="groove.previous" keys="B+LEFT" exclude="" event="press" />
     <BIND action="groove.next" keys="B+RIGHT" exclude="" event="press" />
     <BIND action="groove.previous_16" keys="B+DOWN" exclude="" event="press" />
@@ -127,7 +133,6 @@
     <BIND action="chain.selection_up" keys="UP" exclude="A+B+R" event="press" />
     <BIND action="chain.selection_left" keys="LEFT" exclude="A+B+R" event="press" />
     <BIND action="chain.selection_right" keys="RIGHT" exclude="A+B+R" event="press" />
-    <BIND action="chain.selection_play" keys="START" exclude="A+B+R" event="press" />
     <BIND action="chain.next_unused" keys="A" exclude="LEFT+DOWN+RIGHT+UP+L+B+R+START+SELECT" event="press" />
     <BIND action="chain.clone" keys="A+L" exclude="" event="press" />
     <BIND action="chain.edit_hold" keys="A" exclude="" event="press" />
@@ -289,7 +294,6 @@
     <BIND action="song.immediate" keys="B+START" exclude="" event="press" />
     <BIND action="song.nudge_down" keys="L+LEFT" exclude="A+B+R" event="press" />
     <BIND action="song.nudge_up" keys="L+RIGHT" exclude="A+B+R" event="press" />
-    <BIND action="song.selection_play" keys="START" exclude="A+B+R" event="press" />
     <BIND action="song.selection_stop" keys="R+START" exclude="A+B" event="press" />
     <!-- Song view switches, with separate bindings while selecting. -->
     <BIND action="song.chain" keys="R+RIGHT" exclude="A+B" event="press" />
@@ -344,7 +348,6 @@
     <BIND action="phrase.play_song" keys="R+START" exclude="A+B" event="press" />
     <BIND action="phrase.selection_solo" keys="R+A" exclude="B" event="press" />
     <BIND action="phrase.selection_unmute_all" keys="R+L" exclude="A+B" event="press" />
-    <BIND action="phrase.selection_play" keys="START" exclude="A+B+L+R" event="press" />
     <BIND action="phrase.selection_play_song" keys="R+START" exclude="A+B" event="press" />
     <BIND action="phrase.mute_release" keys="R" exclude="" event="release" />
     <BIND action="phrase.solo_release" keys="R" exclude="" event="release" />

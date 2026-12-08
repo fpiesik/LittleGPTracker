@@ -12,8 +12,8 @@ compiled default bindings.
 
 This migration covers all fifteen Groove actions and the Mixer controls,
 including state-dependent Mute/Solo release bindings (22 Mixer entries), plus
-all FX controls (12 entries) and both Table contexts (32 entries, including
-selection mode), and Chain (48 entries, including sequence states and release
+all FX controls (12 entries) and both Table contexts (37 entries, including
+selection mode), and Chain (53 entries, including sequence states and release
 bindings). The command selector shared by Phrase and Table has six bindings.
 The startup project picker, project name entry, and confirmation dialogs also support editable bindings.
 Project settings use `project.*` bindings for navigation, field edits, activation,
@@ -48,11 +48,10 @@ selection bindings. Mute and solo affect every channel in the selected range.
 Release B or A first while holding R to undo the toggle. Release R first to
 latch it. When changing modifiers, set `song.mute_release` or `song.solo_release`
 to the button that stays held for momentary operation.
-B+Left or B+Right toggles Song/Live mode. START sends the usual playback
-request; R+START requests a stop during playback. In Live mode these address
-the current channel or the selected channel range (`song.selection_play` and
-`song.selection_stop`). Outside a selection, B+START requests an immediate
-trigger, L+START launches the current row across all channels in Live mode,
+B+Left or B+Right toggles Song/Live mode. START loops the active selection
+in either mode. Outside a selection, START sends the usual playback request,
+B+START requests an immediate trigger, and L+START launches the current row
+across all channels in Live mode. R+START requests a stop during playback,
 and L+Left/Right nudges the tempo down/up.
 R+Right opens the Chain under the cursor if the cell contains one. R+Up opens
 Project settings and R+Down opens Mixer. Edit `song.chain`, `song.project`
@@ -86,7 +85,8 @@ In Phrase, `edit_left/right` and `edit_down/up` adjust the current cell. In
 parameter columns Left/Right selects a hex digit and Up/Down changes it. In
 command columns Left/Right cycles commands, and `command_picker_up/down`
 opens the picker. The four `selection_edit_*` bindings adjust selected notes,
-velocities and instruments. All default to A plus the corresponding direction.
+velocities and instruments. Assign them separate chords to use them alongside
+the selection movement shortcuts.
 `audition` (A) previews the note or instrument on press while stopped.
 Pressing it again retriggers the preview, without interrupting normal playback.
 `audition_hold` (A) keeps preview active through subsequent button presses.
@@ -164,9 +164,24 @@ file.
 | Group | Default `keys` | Views and actions |
 | --- | --- | --- |
 | `selection` | `B+L` | Enter and extend the selection in Song, Chain, Phrase and Table. The entry gesture in Song, Chain and Phrase also arms the existing clone sequence. |
+| `selection_cancel` | Short `A` | End the selection in Song, Chain, Phrase and Table and place the cursor at its top-left cell. |
 | `selection_copy` | `B` | Copy the selection in Song, Chain, Phrase and Table. |
 | `selection_cut` | `A+L` | Cut the selection in Song, Chain, Phrase and Table. |
 | `selection_interpolate` | `B+R` | Interpolate the selection in Phrase and Table. |
+| `selection_play` | `START` | Start or stop looping the selection in Song, Chain and Phrase. |
+| `selection_move_up`, `selection_move_down` | `A+UP`, `A+DOWN` | Move the selection through rows in Song, Chain, Phrase and Table. |
+| `selection_move_left`, `selection_move_right` | `A+LEFT`, `A+RIGHT` | Move the selection between Song tracks or corresponding effect columns in Phrase and Table. |
+
+Movement keeps the selected cells together. The selection skips occupied cells
+until its entire destination fits within the view. Left and Right move across
+tracks in Song or effect slots in Phrase and Table. The Chain's Phrase and
+Transpose columns support vertical movement. Use a binding such as
+`song.selection_move_up` to override a movement shortcut in one view.
+
+START begins at the top of the selection. Song loops only the selected
+tracks and rows. Chain and Phrase loop the selected rows on the current
+track, using complete steps. Empty Song and Chain slots have no playback
+duration. Each track follows its own Chain lengths and groove.
 
 ```xml
 <GROUP action="selection" keys="SELECT+B" />
@@ -179,6 +194,8 @@ on release. SELECT must be pressed and released by itself within
 at any point during the tap cancels the gesture so SELECT chords still work.
 Once the selection covers the full range, another tap clears it and returns
 the cursor to where the selection began.
+The `selection_cancel` shortcut treats A or SELECT alone as a short tap with
+the same timing. Other keys and chords use their press event.
 When using an older full configuration, remove the individual entries that
 should follow the group. Keep any entries that need a view-specific gesture.
 
@@ -388,14 +405,14 @@ except the two explicit Mute/Solo release bindings.
 | `copy` | B alone | Copy and return to selection origin |
 | `mute` | B+R | Existing channel mute action |
 | `extend` | B+L | Expand to both columns, then all rows |
-| `decrease_coarse`, `increase_coarse` | A+DOWN / A+UP | Change selected values by 16 or 12 according to the current column |
-| `decrease_fine`, `increase_fine` | A+LEFT / A+RIGHT | Change selected values by 1 |
+| `decrease_coarse`, `increase_coarse` | A+DOWN / A+UP | Change selected values by 16 or 12 according to the current column when assigned a separate chord from selection movement |
+| `decrease_fine`, `increase_fine` | A+LEFT / A+RIGHT | Change selected values by 1 when assigned a separate chord from selection movement |
 | `cut` | A+L | Cut selection and return to its origin |
 | `solo` | A+R | Existing channel solo action |
 | `song`, `phrase`, `mixer` | R+LEFT / R+RIGHT / R+DOWN | Same view navigation as normal mode |
 | `play_from_start`, `unmute_all` | R+START / R+L | Modified playback / unmute all |
 | `down`, `up`, `left`, `right` | Direction, without A/B/R | Move selection endpoint; L is allowed here, as before |
-| `play` | START, without A/B/R | Chain playback |
+| `play` | START, without A/B/R | Loop the selected Chain rows |
 
 Default exclusions retain B, A, R priority. Within the selected handler,
 matching actions run in the table order (not XML order). Overlapping custom

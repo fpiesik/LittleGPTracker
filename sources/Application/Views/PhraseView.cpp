@@ -7,6 +7,7 @@
 #include "Application/Utils/char.h"
 #include "Application/Views/CommandSelectorCommon.h"
 #include "Application/Views/ModalDialogs/CommandSelectorModal.h"
+#include "SelectionMove.h"
 #include "System/Console/Trace.h"
 #include "UIController.h"
 #include <algorithm>
@@ -862,11 +863,23 @@ void PhraseView::OnFocus() {
 };
 
 void PhraseView::ProcessButtonMask(unsigned short mask, bool pressed) {
+    const Shortcuts &keys = Shortcuts::Get();
+    if (clipboard_.active_ &&
+        keys.Matches(Shortcuts::PhraseSelectionCancel, mask, pressed)) {
+        const GUIRect selection = getSelectionRect();
+        clipboard_.active_ = false;
+        viewMode_ = VM_NORMAL;
+        updateCursor(selection.Left() - col_, selection.Top() - row_);
+        return;
+    }
+    if (mask == EPBM_A_TAP)
+        return;
+
     if (mask == EPBM_SELECT_TAP) {
         const Shortcuts::Action action = clipboard_.active_
             ? Shortcuts::PhraseSelectionExtend
             : Shortcuts::PhraseBeginCloneSelection;
-        if (!Shortcuts::Get().Matches(action, mask, pressed))
+        if (!keys.Matches(action, mask, pressed))
             return;
         if (clipboard_.active_) {
             extendSelection(true);
@@ -878,7 +891,6 @@ void PhraseView::ProcessButtonMask(unsigned short mask, bool pressed) {
     }
 
     if (!pressed) {
-        const Shortcuts &keys = Shortcuts::Get();
         if (viewMode_ == VM_MUTEON &&
             keys.Matches(Shortcuts::PhraseMuteRelease, mask, false))
             toggleMute();
@@ -905,7 +917,6 @@ void PhraseView::ProcessButtonMask(unsigned short mask, bool pressed) {
         else if (clone || tableParam)
             action = clone ? Shortcuts::PhraseCloneTable
                            : Shortcuts::PhraseNextTable;
-        const Shortcuts &keys = Shortcuts::Get();
         if (keys.Matches(action, mask, pressed)) {
             if (instrument) {
                 InstrumentBank *bank = viewData_->project_->GetInstrumentBank();
@@ -1039,11 +1050,17 @@ void PhraseView::processPlayback(unsigned short mask, bool selection) {
     bool playSong = keys.Matches(selection ? Shortcuts::PhraseSelectionPlaySong
                                            : Shortcuts::PhrasePlaySong,
                                  mask, true);
-    if (playSong || keys.Matches(selection ? Shortcuts::PhraseSelectionPlay
-                                           : Shortcuts::PhrasePlay,
-                                 mask, true))
+    if (playSong ||
+        (!selection && keys.Matches(Shortcuts::PhrasePlay, mask, true)))
         Player::GetInstance()->OnStartButton(PM_PHRASE, viewData_->songX_,
                                              playSong, viewData_->chainRow_);
+    else if (selection && clipboard_.active_ &&
+             keys.Matches(Shortcuts::PhraseSelectionPlay, mask, true)) {
+        const GUIRect selection = getSelectionRect();
+        const int channel = viewData_->songX_;
+        Player::GetInstance()->OnSelectionStartButton(
+            PM_PHRASE, selection.Top(), selection.Bottom(), channel, channel);
+    }
 
     if (keys.Matches(selection ? Shortcuts::PhraseSelectionUnmuteAll
                                : Shortcuts::PhraseUnmuteAll,
@@ -1131,6 +1148,30 @@ int PhraseView::findClosestInstrumentFor(int row) {
 }
 
 void PhraseView::processSelectionButtonMask(unsigned short mask) {
+    GUIPoint delta =
+        SelectionMoveDirection(Shortcuts::PhraseSelectionMoveLeft, mask);
+    if (delta._x || delta._y) {
+        int start = 16 * viewData_->currentPhrase_;
+        const SelectionColumn columns[] = {
+            SelectionColumn(phrase_->note_ + start, uchar(0xff)),
+            SelectionColumn(phrase_->velocity_ + start, uchar(127), 1,
+                            phrase_->note_ + start),
+            SelectionColumn(phrase_->instr_ + start, uchar(0xff)),
+            SelectionColumn(phrase_->cmd1_ + start, FourCC(I_CMD_NONE)),
+            SelectionColumn(phrase_->param1_ + start, ushort(0)),
+            SelectionColumn(phrase_->cmd2_ + start, FourCC(I_CMD_NONE)),
+            SelectionColumn(phrase_->param2_ + start, ushort(0)),
+        };
+        delta._x *= 2;
+        if (MoveSelection(getSelectionRect(), columns, 7, 16, delta,
+                          delta._x ? 3 : 0)) {
+            clipboard_.col_ += delta._x;
+            clipboard_.row_ += delta._y;
+            updateCursor(delta._x, delta._y);
+        }
+        return;
+    }
+
     processNavigation(mask, true);
     processViewSwitches(mask, true);
 

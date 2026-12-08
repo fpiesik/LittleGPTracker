@@ -358,6 +358,27 @@ class Shortcuts {
         PhraseNextTable,
         PhraseCloneInstrument,
         PhraseCloneTable,
+        // SelectionMoveDirection reads each set in left, right, up, down order.
+        SongSelectionMoveLeft,
+        SongSelectionMoveRight,
+        SongSelectionMoveUp,
+        SongSelectionMoveDown,
+        ChainSelectionMoveLeft,
+        ChainSelectionMoveRight,
+        ChainSelectionMoveUp,
+        ChainSelectionMoveDown,
+        PhraseSelectionMoveLeft,
+        PhraseSelectionMoveRight,
+        PhraseSelectionMoveUp,
+        PhraseSelectionMoveDown,
+        TableSelectionMoveLeft,
+        TableSelectionMoveRight,
+        TableSelectionMoveUp,
+        TableSelectionMoveDown,
+        SongSelectionCancel,
+        ChainSelectionCancel,
+        PhraseSelectionCancel,
+        TableSelectionCancel,
         Count
     };
     Shortcuts();

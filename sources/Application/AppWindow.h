@@ -127,8 +127,8 @@ class AppWindow : public GUIWindow, I_Observer, Status {
     bool _loadAfterResume;
     bool _shouldQuit;
     unsigned short _mask;
-    bool selectTapArmed_;
-    Uint32 selectPressedAt_;
+    unsigned short tapButton_;
+    Uint32 tapPressedAt_;
     Uint32 shortPressMs_;
     unsigned long _lastA;
     unsigned long _lastB;

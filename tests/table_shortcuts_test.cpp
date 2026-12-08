@@ -211,8 +211,9 @@ class TestProjectPicker : public SelectProjectDialog {
 };
 // Drive the browser without playing audio or copying files into a project.
 static std::string previewed, imported;
-extern "C" void __wrap__ZN6Player14StartStreamingERK4Path(Player *,
-                                                          const Path &p) {
+extern "C" void
+__wrap__ZN6Player14StartStreamingERK4PathRK19AudioFileStreamLoop(
+    Player *, const Path &p, const AudioFileStreamLoop &) {
     previewed = Path(p).GetName();
 }
 extern "C" void __wrap__ZN6Player13StopStreamingEv(Player *) {
@@ -363,15 +364,14 @@ static void CheckPhraseClipboard(TestWindow &window, ViewData &data,
     view.ProcessButtonMask(EPBM_DOWN, true);
     view.ProcessButtonMask(remapped ? EPBM_L | EPBM_UP : EPBM_B | EPBM_R, true);
     assert(phrase.note_[1] == 62);
-    view.ProcessButtonMask(EPBM_A | EPBM_RIGHT, true);
     view.ProcessButtonMask(remapped ? EPBM_SELECT : EPBM_B, true);
     assert(data.phraseCurPos_ == 0);
     for (int row = 0; row < 15; ++row)
         view.ProcessButtonMask(EPBM_DOWN, true);
     view.ProcessButtonMask(paste, true);
     assert(data.phraseCurPos_ == 2 && data.currentPhrase_ == 0);
-    assert(phrase.note_[15] == 61 && phrase.note_[0] == 63 &&
-           phrase.note_[1] == 65);
+    assert(phrase.note_[15] == 60 && phrase.note_[0] == 62 &&
+           phrase.note_[1] == 64);
     assert(phrase.velocity_[0] == 40 && phrase.instr_[0] == 7);
 
     view.ProcessButtonMask(begin, true);
@@ -485,7 +485,65 @@ static void CheckPhraseEdits(TestWindow &window, ViewData &data,
         selection.ProcessButtonMask(EPBM_A | EPBM_RIGHT, true);
     assert(phrase.note_[0] == 60 && phrase.note_[1] == 64);
     selection.ProcessButtonMask(modifier | EPBM_RIGHT, true);
-    assert(phrase.note_[0] == 61 && phrase.note_[1] == 65);
+    assert(phrase.note_[0] == (remapped ? 61 : 60));
+    assert(phrase.note_[1] == (remapped ? 65 : 64));
+}
+
+static void CheckSelectionMoves(TestWindow &window, ViewData &data) {
+    data.currentTable_ = data.currentPhrase_ = 0;
+    Table &table = TableHolder::GetInstance()->GetTable(0);
+    table.Reset();
+    TestTable view(window, &data);
+    table.cmd1_[0] = I_CMD_TABL;
+    table.param1_[0] = 0x1234;
+    table.cmd2_[0] = I_CMD_ARPG;
+    view.ProcessButtonMask(EPBM_L | EPBM_B, true);
+    view.ProcessButtonMask(EPBM_RIGHT, true);
+    view.ProcessButtonMask(EPBM_A | EPBM_RIGHT, true);
+    assert(table.cmd1_[0] == I_CMD_NONE && table.param1_[0] == 0);
+    assert(table.cmd2_[0] == I_CMD_ARPG);
+    assert(table.cmd3_[0] == I_CMD_TABL && table.param3_[0] == 0x1234);
+    assert(view.Selection().Left() == 4 && view.Selection().Right() == 5);
+    view.ProcessButtonMask(EPBM_A | EPBM_RIGHT, true);
+    assert(table.cmd3_[0] == I_CMD_TABL && view.Selection().Left() == 4);
+    table.cmd1_[0] = I_CMD_ARPG;
+    view.ProcessButtonMask(EPBM_A | EPBM_LEFT, true);
+    assert(table.cmd1_[0] == I_CMD_ARPG && table.cmd2_[0] == I_CMD_ARPG);
+    assert(table.cmd3_[0] == I_CMD_TABL && view.Selection().Left() == 4);
+    table.cmd1_[0] = I_CMD_NONE;
+    view.ProcessButtonMask(EPBM_A | EPBM_LEFT, true);
+    assert(table.cmd1_[0] == I_CMD_TABL && table.param1_[0] == 0x1234);
+    assert(table.cmd3_[0] == I_CMD_NONE && table.param3_[0] == 0);
+    view.ProcessButtonMask(EPBM_A | EPBM_RIGHT, true);
+    view.ProcessButtonMask(EPBM_DOWN, true);
+    view.ProcessButtonMask(EPBM_A_TAP, true);
+    assert(!view.Selecting());
+    assert(view.Selection().Right() == 4 && view.Selection().Bottom() == 0);
+    assert(table.cmd3_[0] == I_CMD_TABL && table.param3_[0] == 0x1234);
+
+    PhraseView phraseView(window, &data);
+    Phrase &phrase = *data.song_->phrase_;
+    phrase.note_[0] = 60;
+    phrase.velocity_[0] = 42;
+    phrase.instr_[0] = 1;
+    phrase.note_[1] = 64;
+    phraseView.ProcessButtonMask(EPBM_L | EPBM_B, true);
+    phraseView.ProcessButtonMask(EPBM_L | EPBM_B, true);
+    phraseView.ProcessButtonMask(EPBM_A | EPBM_DOWN, false);
+    assert(phrase.note_[0] == 60);
+    phraseView.ProcessButtonMask(EPBM_A | EPBM_DOWN, true);
+    assert(phrase.note_[0] == 0xff && phrase.instr_[0] == 0xff);
+    assert(phrase.note_[1] == 64);
+    assert(phrase.note_[2] == 60 && phrase.velocity_[2] == 42 &&
+           phrase.instr_[2] == 1);
+    phraseView.ProcessButtonMask(EPBM_A | EPBM_DOWN, true);
+    assert(phrase.note_[2] == 0xff && phrase.note_[3] == 60);
+    phraseView.ProcessButtonMask(EPBM_DOWN, true);
+    assert(data.phraseCurPos_ == 4);
+    phraseView.ProcessButtonMask(EPBM_A_TAP, true);
+    assert(data.phraseCurPos_ == 3 && phrase.note_[3] == 60);
+    phrase.note_[1] = phrase.note_[3] = phrase.instr_[3] = 0xff;
+    phrase.velocity_[3] = 100;
 }
 
 int main(int argc, char **argv) {
@@ -510,6 +568,7 @@ int main(int argc, char **argv) {
             }
     ViewData data(new Project);
     TestWindow window;
+    CheckSelectionMoves(window, data);
     Table &table = TableHolder::GetInstance()->GetTable(0);
     table.Reset();
     {
@@ -580,7 +639,7 @@ int main(int argc, char **argv) {
         TestTable view(window, &data);
         view.ProcessButtonMask(EPBM_L | EPBM_B, true);
         view.ProcessButtonMask(EPBM_L | EPBM_B, true); // extend to full row
-        assert(view.Selection().Left() == 0 && view.Selection().Right() == 6);
+        assert(view.Selection().Left() == 0 && view.Selection().Right() == 5);
         assert(view.Selection().Top() == 0 && view.Selection().Bottom() == 0);
         view.ProcessButtonMask(EPBM_L, false); // releases must not extend
         assert(view.Selection().Bottom() == 0);
@@ -652,7 +711,7 @@ int main(int argc, char **argv) {
         view.ProcessButtonMask(EPBM_SELECT | EPBM_B, true);
         assert(view.Selecting());
         view.ProcessButtonMask(EPBM_SELECT | EPBM_B, true);
-        assert(view.Selection().Right() == 6);
+        assert(view.Selection().Right() == 5);
     }
     assert(!Load(configured,
                  "<SHORTCUTS version='1'>"
