@@ -28,8 +28,10 @@
 #undef fopen
 #undef fclose
 
-static const char *operations[] = {"Crop",    "Delete",  "Normalize",
-                                   "Silence", "Fade In", "Fade Out"};
+static const char *const operations[] = {"Crop",      "Delete",  "Duplicate",
+                                         "Normalize", "Silence", "Reverse",
+                                         "Invert",    "Fade In", "Fade Out"};
+static const int operationCount = sizeof(operations) / sizeof(operations[0]);
 
 // Beat positions use three hexadecimal fractional digits (1/4096 beat).
 static long long beatUnits(int frame, int rate, int bpm) {
@@ -1135,16 +1137,15 @@ void SampleEditorView::ProcessButtonMask(unsigned short mask, bool pressed) {
                     }
                 }
             } else if (row_ == PROCESS) {
-                if (left)
-                    operation_ = (operation_ + 5) % 6;
-                if (right)
-                    operation_ = (operation_ + 1) % 6;
+                if (left || right)
+                    operation_ = (operation_ + operationCount + right - left) %
+                                 operationCount;
                 if (click) {
                     stopPreview();
+                    const SampleEditBuffer::Operation operation =
+                        static_cast<SampleEditBuffer::Operation>(operation_);
                     SampleEditBuffer edited(buffer_);
-                    if (edited.Process(static_cast<SampleEditBuffer::Operation>(
-                                           operation_),
-                                       first_, last_)) {
+                    if (edited.Process(operation, first_, last_)) {
                         saveUndo(true);
                         undoBuffer_.channels = buffer_.channels;
                         undoBuffer_.rate = buffer_.rate;
@@ -1152,14 +1153,22 @@ void SampleEditorView::ProcessButtonMask(unsigned short mask, bool pressed) {
                         buffer_.pcm.swap(edited.pcm);
                         waveform_.clear();
                         dirty_ = true;
-                        if (operation_ <= SampleEditBuffer::DELETE) {
-                            remapSliceEnds(operation_ ==
-                                           SampleEditBuffer::CROP);
+                        if (operation == SampleEditBuffer::CROP ||
+                            operation == SampleEditBuffer::DELETE) {
+                            remapSliceEnds(operation == SampleEditBuffer::CROP);
                             selectMarker(FULL_SAMPLE);
+                        } else if (operation == SampleEditBuffer::DUPLICATE) {
+                            const int length = last_ - first_;
+                            for (size_t i = 0; i < sliceEnds_.size(); ++i)
+                                if (sliceEnds_[i] >= last_)
+                                    sliceEnds_[i] += length;
+                            marker_ = MANUAL_RANGE;
                         }
                         status_ = "Selection processed";
                     } else
-                        status_ = "Cannot delete the entire sample";
+                        status_ = operation == SampleEditBuffer::DELETE
+                                      ? "Cannot delete the entire sample"
+                                      : "Sample too long to duplicate";
                 }
             } else if (row_ == UNDO && click) {
                 if (undoAvailable_) {

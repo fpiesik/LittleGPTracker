@@ -21,6 +21,26 @@ int main() {
     assert(!b.Process(SampleEditBuffer::SILENCE, -1, 1));
     assert(!b.Process(SampleEditBuffer::SILENCE, 0, 3));
     b = stereo();
+    assert(b.Process(SampleEditBuffer::DUPLICATE, 1, 3));
+    const short duplicated[] = {100,  -200,  1000, -2000, 3000, -4000,
+                                1000, -2000, 3000, -4000, 5000, -6000};
+    assert(b.pcm == std::vector<short>(duplicated, duplicated + 12));
+    b = stereo();
+    assert(b.Process(SampleEditBuffer::DUPLICATE, 0, 4));
+    assert(b.GetSize(-1) == 8);
+    assert(std::equal(b.pcm.begin(), b.pcm.begin() + 8, b.pcm.begin() + 8));
+    b = stereo();
+    assert(b.Process(SampleEditBuffer::REVERSE, 1, 3));
+    const short reversed[] = {100, -200, 3000, -4000, 1000, -2000, 5000, -6000};
+    assert(b.pcm == std::vector<short>(reversed, reversed + 8));
+    assert(b.Process(SampleEditBuffer::REVERSE, 0, 1));
+    assert(b.pcm == std::vector<short>(reversed, reversed + 8));
+    b = stereo();
+    b.pcm[2] = -32768;
+    assert(b.Process(SampleEditBuffer::INVERT, 1, 3));
+    const short inverted[] = {100, -200, 32767, 2000, -3000, 4000, 5000, -6000};
+    assert(b.pcm == std::vector<short>(inverted, inverted + 8));
+    b = stereo();
     assert(b.Process(SampleEditBuffer::SILENCE, 1, 3));
     assert(b.pcm[0] == 100 && b.pcm[2] == 0 && b.pcm[5] == 0 &&
            b.pcm[7] == -6000);
@@ -33,6 +53,9 @@ int main() {
     b.pcm.assign(4, 0);
     assert(b.Process(SampleEditBuffer::NORMALIZE, 0, 2));
     assert(b.pcm[0] == 0);
+    b.pcm.assign(4, 49);
+    assert(b.Process(SampleEditBuffer::NORMALIZE, 0, 2));
+    assert(b.pcm[0] == 32767);
     b = stereo();
     assert(b.Process(SampleEditBuffer::FADE_IN, 1, 4));
     assert(b.pcm[0] == 100 && b.pcm[2] == 0 && b.pcm[4] == 1500 &&

@@ -6,6 +6,7 @@
 #undef FILE
 #include "SoundSource.h"
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -13,7 +14,17 @@
 // Owned, interleaved signed 16-bit PCM. All positions are frame boundaries.
 class SampleEditBuffer : public SoundSource {
   public:
-    enum Operation { CROP, DELETE, NORMALIZE, SILENCE, FADE_IN, FADE_OUT };
+    enum Operation {
+        CROP,
+        DELETE,
+        DUPLICATE,
+        NORMALIZE,
+        SILENCE,
+        REVERSE,
+        INVERT,
+        FADE_IN,
+        FADE_OUT
+    };
     std::vector<short> pcm;
     int channels, rate;
     SampleEditBuffer() : channels(1), rate(44100) {}
@@ -36,15 +47,32 @@ class SampleEditBuffer : public SoundSource {
             if (first == 0 && last == GetSize(-1))
                 return false;
             pcm.erase(pcm.begin() + a, pcm.begin() + b);
-        } else {
+        } else if (op == DUPLICATE) {
+            const size_t count = b - a;
+            if (last - first > INT_MAX - GetSize(-1) ||
+                count > pcm.max_size() - pcm.size())
+                return false;
+            pcm.insert(pcm.begin() + b, count, 0);
+            std::copy(pcm.begin() + a, pcm.begin() + b, pcm.begin() + b);
+        } else if (op == NORMALIZE) {
             int peak = 0;
-            if (op == NORMALIZE)
+            for (size_t i = a; i < b; ++i)
+                peak = std::max(peak, std::abs(int(pcm[i])));
+            if (peak)
                 for (size_t i = a; i < b; ++i)
-                    peak = std::max(peak, std::abs(int(pcm[i])));
+                    pcm[i] = int(pcm[i]) * SHRT_MAX / peak;
+        } else if (op == REVERSE) {
+            for (size_t left = a, right = b - channels; left < right;
+                 left += channels, right -= channels)
+                std::swap_ranges(pcm.begin() + left,
+                                 pcm.begin() + left + channels,
+                                 pcm.begin() + right);
+        } else if (op == INVERT) {
+            for (size_t i = a; i < b; ++i)
+                pcm[i] = pcm[i] == SHRT_MIN ? SHRT_MAX : -pcm[i];
+        } else {
             for (int frame = first; frame < last; ++frame) {
                 double gain = 0;
-                if (op == NORMALIZE)
-                    gain = peak ? 32767.0 / peak : 1;
                 if (op == FADE_IN || op == FADE_OUT) {
                     gain = last - first > 1
                                ? double(frame - first) / (last - first - 1)

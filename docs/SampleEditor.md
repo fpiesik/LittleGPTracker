@@ -139,12 +139,20 @@ SoundFont instruments are not supported.
   On Name it clears the entire name. Action fields (Undo, Save As, Overwrite,
   Exit) do nothing with B+A. Releasing the chord never runs an action.
 
-Crop keeps the selection. Delete removes it and joins the remaining audio;
-removing the entire sample is refused (use Silence instead). Normalize scales
-both channels by the same peak gain. Silence sets the selection to zero.
-Fade In and Fade Out use linear ramps with exact endpoints; a one-frame fade
-produces silence. Processing never changes frames outside the selection except
-for Crop/Delete. After those two commands the new full sample is selected.
+- **Crop** trims the sample to the selected range. **Delete** removes the range
+  and joins the remaining audio. Delete requires at least one frame to remain.
+  Both commands select the resulting full sample.
+- **Duplicate** inserts a copy immediately after the selected range and keeps
+  the original range selected. Slice boundaries at or after the insertion move
+  by the length of the copy.
+- **Normalize** scales the selected range to the maximum peak level without
+  clipping, using the same gain for both channels.
+- **Silence** sets the selected range to zero.
+- **Reverse** plays the selected range backward by reversing its frame order.
+- **Invert** flips the polarity of the selected range. The 16-bit value −32768
+  maps to +32767, the largest representable value.
+- **Fade In** and **Fade Out** use linear ramps with exact endpoints. A
+  one-frame fade produces silence.
 
 Files are saved as 16-bit PCM WAV at the original sample rate and channel count.
 Additional WAV metadata is not retained. A temporary file is completed before

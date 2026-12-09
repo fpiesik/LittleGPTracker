@@ -355,6 +355,9 @@ Phrase. Feedback tune/mix appears beside Attenuate.
 - **sample:** selects the .wav file to associate with the instrument. you can select the same sample in more than one instrument. if you tap A,A here it will take you to the Sample Import Screen (which lets you load new .WAV into your project).
 - **Edit:** From Sample, press Right to select Edit, then press A to open the
   Sample Editor. The displayed sample name may be shortened to fit.
+- **Process** in the [Sample Editor](../SampleEditor.md) applies Crop, Delete,
+  Duplicate, Normalize, Silence, Reverse, Invert, Fade In or Fade Out to the
+  selected range. Undo restores the state before the most recent edit.
 - **volume:**
 - **pan:** pans the instrument left or right (0x7F is center)
 - **root note**
