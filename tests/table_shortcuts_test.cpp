@@ -145,7 +145,7 @@ static Actions Legacy(unsigned m, bool pressed, bool selection) {
             result.push_back(Shortcuts::TableIncreaseFine);
         if (m == EPBM_A)
             result.push_back(Shortcuts::TableInsert);
-        if (m & EPBM_L)
+        if (m & EPBM_SELECT)
             result.push_back(Shortcuts::TablePaste);
     } else if (m & EPBM_R) {
         if (m & EPBM_UP)
@@ -339,7 +339,8 @@ static void CheckPhraseClipboard(TestWindow &window, ViewData &data,
     PhraseView view(window, &data);
     Phrase &phrase = *data.song_->phrase_;
     unsigned short cut = remapped ? EPBM_L | EPBM_SELECT : EPBM_A | EPBM_B;
-    unsigned short paste = remapped ? EPBM_L | EPBM_RIGHT : EPBM_A | EPBM_L;
+    unsigned short paste =
+        remapped ? EPBM_L | EPBM_RIGHT : EPBM_SELECT | EPBM_A;
     unsigned short begin = remapped ? EPBM_SELECT | EPBM_B : EPBM_B | EPBM_L;
     phrase.note_[0] = 60;
     phrase.velocity_[0] = 40;
@@ -609,6 +610,8 @@ int main(int argc, char **argv) {
         for (int i = 0; i < 3; ++i)
             view.ProcessButtonMask(EPBM_DOWN, true);
         view.ProcessButtonMask(EPBM_L | EPBM_A, true);
+        assert(table.param1_[3] == 0);
+        view.ProcessButtonMask(EPBM_SELECT | EPBM_A, true);
         assert(table.param1_[3] == 10 && table.param1_[4] == 20 &&
                table.param1_[5] == 30);
         // Paste advances by clipboard height, so current row is now 6.
@@ -616,7 +619,7 @@ int main(int argc, char **argv) {
         view.ProcessButtonMask(EPBM_B | EPBM_A, true);
         assert(table.param1_[6] == 0);
         view.ProcessButtonMask(EPBM_DOWN, true);
-        view.ProcessButtonMask(EPBM_L | EPBM_A, true);
+        view.ProcessButtonMask(EPBM_SELECT | EPBM_A, true);
         assert(table.param1_[7] == 44);
     }
     table.Reset();
@@ -632,7 +635,7 @@ int main(int argc, char **argv) {
         assert(table.param1_[0] == 0 && table.param1_[1] == 0);
         view.ProcessButtonMask(EPBM_DOWN, true);
         view.ProcessButtonMask(EPBM_DOWN, true);
-        view.ProcessButtonMask(EPBM_L | EPBM_A, true);
+        view.ProcessButtonMask(EPBM_SELECT | EPBM_A, true);
         assert(table.param1_[2] == 12 && table.param1_[3] == 34);
     }
     {
@@ -671,7 +674,7 @@ int main(int argc, char **argv) {
         view.ProcessButtonMask(EPBM_B | EPBM_A, true);
         assert(table.cmd1_[0] == I_CMD_NONE && table.param1_[0] == 0);
         view.ProcessButtonMask(EPBM_DOWN, true);
-        view.ProcessButtonMask(EPBM_L | EPBM_A, true);
+        view.ProcessButtonMask(EPBM_SELECT | EPBM_A, true);
         assert(table.cmd1_[1] == I_CMD_ARPG && table.param1_[1] == 0x1234);
         modalCalls = 0;
         view.ProcessButtonMask(EPBM_A | EPBM_UP, true);
@@ -696,6 +699,7 @@ int main(int argc, char **argv) {
     assert(Load(configured,
                 "<SHORTCUTS version='1'>"
                 "<GROUP action='selection' keys='SELECT+B'/>"
+                "<GROUP action='selection_paste' keys='L+A'/>"
                 "<BIND action='table.cut' keys='SELECT+A' event='press'/>"
                 "</SHORTCUTS>"));
     {

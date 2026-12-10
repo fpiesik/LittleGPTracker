@@ -1,4 +1,6 @@
 Unreleased
+    Paste the clipboard with SELECT+A in Song, Chain, Phrase and Table, with
+    a shared selection_paste shortcut in shortcuts.xml.
     Add Duplicate, Reverse and Invert to the Sample Editor's Process operations
     and make Normalize reach the full 16-bit peak level.
     Play the final frame of forward sample loops in phrases, matching the

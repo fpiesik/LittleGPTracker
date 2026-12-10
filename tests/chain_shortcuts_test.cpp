@@ -93,7 +93,7 @@ static Actions Legacy(unsigned m, bool pressed, bool selection) {
                 result.push_back(Shortcuts::ChainDecreaseFine);
             if (m & EPBM_RIGHT)
                 result.push_back(Shortcuts::ChainIncreaseFine);
-            if (m & EPBM_L)
+            if (m & EPBM_SELECT)
                 result.push_back(Shortcuts::ChainPaste);
             if (m == EPBM_A)
                 result.push_back(Shortcuts::ChainInsert);
@@ -528,7 +528,8 @@ static void CheckSongEdits(TestWindow &window, ViewData &data, Shortcuts &keys,
     cells[stride + 1] = 9;
     cells[last] = 10;
     unsigned short cut = remapped ? EPBM_SELECT | EPBM_B : EPBM_B | EPBM_A;
-    unsigned short paste = remapped ? EPBM_SELECT | EPBM_L : EPBM_L | EPBM_A;
+    unsigned short paste =
+        remapped ? EPBM_SELECT | EPBM_L : EPBM_SELECT | EPBM_A;
     song.ProcessButtonMask(cut, true);
     assert(cells[0] == 0xff && cells[stride] == 7 && cells[1] == 8 &&
            cells[stride + 1] == 9 && cells[last] == 10);
@@ -877,7 +878,11 @@ static void ExpectSongRequest(SongView &song, unsigned short buttons,
 
 static void CheckSongTransport(TestWindow &window, ViewData &data,
                                Shortcuts &keys) {
-    assert(Load(keys, "<SHORTCUTS version='1'/>"));
+    // Give recording its own chord to exercise the immediate trigger.
+    assert(Load(keys, "<SHORTCUTS version='1'>"
+                      "<BIND action='song.record' keys='SELECT+START' "
+                      "event='press'/>"
+                      "</SHORTCUTS>"));
     SongView song(window, &data, "test");
     data.songX_ = 1;
     data.songY_ = 4;
@@ -1093,7 +1098,7 @@ int main() {
         assert(view.Mode() == VM_NORMAL && data.chainRow_ == 0);
         view.ProcessButtonMask(EPBM_DOWN, true);
         view.ProcessButtonMask(EPBM_DOWN, true);
-        view.ProcessButtonMask(EPBM_L | EPBM_A, true);
+        view.ProcessButtonMask(EPBM_SELECT | EPBM_A, true);
         assert(chain[2] == 2 && chain[3] == 3 && data.chainRow_ == 4);
         view.ProcessButtonMask(EPBM_L | EPBM_B, true);
         view.ProcessButtonMask(EPBM_DOWN, true);
@@ -1103,7 +1108,7 @@ int main() {
         assert(chain[4] == 255 && chain[5] == 255 && data.chainRow_ == 4);
         view.ProcessButtonMask(EPBM_DOWN, true);
         view.ProcessButtonMask(EPBM_DOWN, true);
-        view.ProcessButtonMask(EPBM_L | EPBM_A, true);
+        view.ProcessButtonMask(EPBM_SELECT | EPBM_A, true);
         assert(chain[6] == 6 && chain[7] == 7);
     }
     configured = Shortcuts();

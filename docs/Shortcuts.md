@@ -50,7 +50,8 @@ latch it. When changing modifiers, set `song.mute_release` or `song.solo_release
 to the button that stays held for momentary operation.
 B+Left or B+Right toggles Song/Live mode. START loops the active selection
 in either mode. Outside a selection, START sends the usual playback request,
-B+START requests an immediate trigger, and L+START launches the current row
+B+START requests an immediate trigger when recording has a different binding
+or is unavailable, and L+START launches the current row
 across all channels in Live mode. R+START requests a stop during playback,
 and L+Left/Right nudges the tempo down/up.
 R+Right opens the Chain under the cursor if the cell contains one. R+Up opens
@@ -59,7 +60,7 @@ and `song.mixer` for normal navigation, or their `song.selection_*` entries
 for navigation while a selection is active.
 In Song, A+Left/Right changes the Chain number by one, and A+Down/Up by
 sixteen. When remapping these, set `song.edit_hold` to their shared modifier
-to reserve only the final Chain number. B+A cuts a cell and L+A inserts the
+to reserve only the final Chain number. B+A cuts a cell and SELECT+A inserts the
 clipboard. While selecting, B+L extends the selection, B copies, and A+L cuts.
 Cuts leave empty cells; later Chains stay at their existing Song positions.
 Pasting inserts rows and clips the clipboard at the right and bottom edges of
@@ -91,7 +92,7 @@ the selection movement shortcuts.
 Pressing it again retriggers the preview, without interrupting normal playback.
 `audition_hold` (A) keeps preview active through subsequent button presses.
 In Phrase, B+A cuts at the cursor. Cutting a note also takes its velocity and
-instrument. Cutting a command also takes its parameter. L+A pastes, wrapping
+instrument. Cutting a command also takes its parameter. SELECT+A pastes, wrapping
 from step 0F to 00 within the same Phrase. To select, press B+L and then move
 the cursor. B+L extends the active selection across all columns, then across
 all steps. B copies, A+L cuts, and B+R interpolates between the endpoints of
@@ -167,6 +168,7 @@ file.
 | `selection_cancel` | Short `A` | End the selection in Song, Chain, Phrase and Table and place the cursor at its top-left cell. |
 | `selection_copy` | `B` | Copy the selection in Song, Chain, Phrase and Table. |
 | `selection_cut` | `A+L` | Cut the selection in Song, Chain, Phrase and Table. |
+| `selection_paste` | `SELECT+A` | Paste the clipboard at the cursor in normal mode in Song, Chain, Phrase and Table. |
 | `selection_interpolate` | `B+R` | Interpolate the selection in Phrase and Table. |
 | `selection_play` | `START` | Start or stop looping the selection in Song, Chain and Phrase. |
 | `selection_move_up`, `selection_move_down` | `A+UP`, `A+DOWN` | Move the selection through rows in Song, Chain, Phrase and Table. |
@@ -335,7 +337,7 @@ ignored, as before. Once the selector opens, its own bindings take over.
 | `decrease_coarse`, `increase_coarse` | A+DOWN / A+UP | Open command selector on command columns; decrease/increase selected hexadecimal digit on parameter columns |
 | `decrease_fine`, `increase_fine` | A+LEFT / A+RIGHT | Previous/next command on command columns; select higher/lower hexadecimal digit on parameter columns |
 | `insert` | A alone | Existing last-value insertion action |
-| `paste` | A+L | Paste clipboard and advance cursor by clipboard height |
+| `paste` | SELECT+A | Paste clipboard and advance cursor by clipboard height |
 | `parent` | R+UP | Return to Phrase or Instrument, depending on Table context |
 | `view_left` | R+LEFT | From Instrument Table to Phrase Table; from Phrase Table to Mixer |
 | `view_right` | R+RIGHT | From Phrase Table to Instrument Table |
@@ -371,7 +373,8 @@ is blocked by L in the default configuration.
 
 Use the `selection` group to change both the entry and extend gestures, or
 set `table.select` and `table.selection_extend` to override them only in
-Table. Use `table.paste` to change the separate normal-mode paste gesture.
+Table. Use `selection_paste` to remap pasting in all four views, or
+`table.paste` to override it in Table.
 
 ## Chain actions
 
@@ -389,7 +392,7 @@ except the two explicit Mute/Solo release bindings.
 | `mute` | B+R | Toggle current channel mute |
 | `decrease_coarse`, `increase_coarse` | A+DOWN / A+UP | Change phrase number by 16, or transpose by 12 semitones |
 | `decrease_fine`, `increase_fine` | A+LEFT / A+RIGHT | Change focused value by 1 |
-| `paste` | A+L | Paste clipboard and advance by its height |
+| `paste` | SELECT+A | Paste clipboard and advance by its height |
 | `insert` | A alone | Insert/remember last phrase; arm next-unused insertion on the phrase column |
 | `solo` | A+R, without B | Toggle current channel solo |
 | `song` | R+LEFT | Open Song |
@@ -533,7 +536,7 @@ quarter note. New projects inherit the MIDISENDSYNC startup setting.
 
 ## Recording on Linux X64
 
-In Song, `song.record` (SELECT+A) starts capture on an empty slot with playback
+In Song, `song.record` (B+START) starts capture on an empty slot with playback
 stopped and rendering disabled. Record Options opens from Project as a full-page
 view and keeps P highlighted in the navigator. UP/DOWN select Channels,
 Metronome, Metronome volume or Count in. A+LEFT/RIGHT change the selected value;

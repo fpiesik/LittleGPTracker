@@ -71,6 +71,7 @@ static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
                             "<GROUP action='selection_cancel' keys='A'/>"
                             "<GROUP action='selection_copy' keys='B'/>"
                             "<GROUP action='selection_cut' keys='A+L'/>"
+                            "<GROUP action='selection_paste' keys='SELECT+A'/>"
                             "<GROUP action='selection_interpolate' keys='B+R'/>"
                             "<GROUP action='selection_move_up' keys='A+UP'/>"
                             "</SHORTCUTS>"));
@@ -98,6 +99,8 @@ static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
                 "<GROUP action='selection_copy' keys='R'/>"
                 "<GROUP action='selection_play' keys='L+START'/>"
                 "<GROUP action='selection_cut' keys='A+SELECT'/>"
+                "<GROUP action='selection_paste' keys='R+SELECT'/>"
+                "<BIND action='song.paste' keys='L+A' event='press'/>"
                 "<GROUP action='selection_interpolate' keys='L+UP'/>"
                 "<GROUP action='selection_move_up' keys='SELECT+UP'/>"
                 "<BIND action='table.selection_move_up' keys='R+UP' "
@@ -112,6 +115,9 @@ static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
     assert(configured.KeyNames(Shortcuts::InstrumentBeginClone) == "L+B");
     assert(configured.KeyNames(Shortcuts::PhraseSelectionCopy) == "B");
     assert(configured.KeyNames(Shortcuts::SongPaste) == "L+A");
+    assert(configured.KeyNames(Shortcuts::ChainPaste) == "R+SELECT");
+    assert(configured.KeyNames(Shortcuts::PhrasePaste) == "R+SELECT");
+    assert(configured.KeyNames(Shortcuts::TablePaste) == "R+SELECT");
     assert(configured.KeyNames(Shortcuts::PhraseMute) == "B+R");
     const unsigned short play = EPBM_L | EPBM_START;
     assert(configured.Matches(Shortcuts::SongSelectionPlay, play, true));

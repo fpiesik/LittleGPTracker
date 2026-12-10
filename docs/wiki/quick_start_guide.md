@@ -112,7 +112,7 @@ edit a phrase
 
 the fun begins! if you haven't hit `start` yet you may as well now so you can hear what is happening. it's also fun to watch the play arrow run through the 16 steps that make up each Phrase :)
 
-to lay down a note trigger hit `A` with the cursor in the left most column. if you want to remove a note trigger hit `B+A`. more generally, if you want to cut out a note, Phrase, or Chain position your cursor over it and hit `B+A`. to paste what you have cut at the current cursor location, hold the left shoulder button and hit A, aka `L+A`. these are universal key presses universal key press in piggy.
+to lay down a note trigger hit `A` with the cursor in the left most column. if you want to remove a note trigger hit `B+A`. more generally, if you want to cut out a note, Phrase, or Chain position your cursor over it and hit `B+A`. to paste at the current cursor location, hold Select and hit A (`SELECT+A`).
 
 to change the [pitch](https://en.wikipedia.org/wiki/Pitch_(music)) of the sample playback press `A+joystick`. up and down on the joystick will change the octave, left and right will change half-steps.
 

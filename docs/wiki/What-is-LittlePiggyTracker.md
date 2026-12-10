@@ -155,7 +155,7 @@ once a selection is started you can do a few more things:
 
 And then:
 
-- LT+A: paste the clipboard content at current location
+- SELECT+A: paste the clipboard content at current location
 
 - RT+B: in chains or tables, a single-column selection will fill values from lowest to highest
 
@@ -314,7 +314,7 @@ To move from one screen to the other, press the RTrigger combined with the direc
 - You can copy a chain or selection of chains by highlighting and pressing B.
 - You can cut or delete a chain or selection of chains by highlighting and pressing B+A.
 - Make a big selection by pressing LT+B, then DPAD around to highlight.
-- Press LT+A to paste.
+- Press SELECT+A to paste.
 - You can jump the cursor to the next/previous chain in a column by pressing LT+DOWN/UP
 - When playing live with multiple devices, you can nudge dragging/rushing devices by pressing LT+LEFT/RIGHT
 
@@ -332,7 +332,7 @@ To move from one screen to the other, press the RTrigger combined with the direc
 - You can copy a phrase/transposition/selection by highlighting and pressing B.
 - You can cut or delete a phrase/transposition/selection by highlighting and pressing B+A.
 - Make a big selection by pressing LT+B, then DPAD around to highlight.
-- Press LT+A to paste.
+- Press SELECT+A to paste.
 
 ## Phrase Screen
 
