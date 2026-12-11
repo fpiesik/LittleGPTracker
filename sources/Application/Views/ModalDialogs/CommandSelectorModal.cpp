@@ -3,74 +3,81 @@
 #include "Application/Utils/HelpLegend.h"
 #include "Application/Utils/char.h"
 
-static int GetDisplayCommandCount() {
-    int count = CommandList::GetCount() - 1;
-    return (count > 0) ? count : 0;
-}
-
-static FourCC GetDisplayCommandAt(int index) {
-    return CommandList::GetAt(index + 1);
-}
-
-CommandSelectorModal::CommandSelectorModal(View &parentView,
-                                           FourCC *liveTarget,
-                                           ModalViewCallback previewCb):
-    ModalView(parentView),
-    selectedRow_(0),
-    selectedCol_(0),
-    selectedCommand_(I_CMD_NONE),
-    parentView_(parentView),
-    liveTarget_(liveTarget),
-    savedCmd_(liveTarget ? *liveTarget : I_CMD_NONE),
-    previewCb_(previewCb) {
-    FourCC initial = liveTarget_ ? *liveTarget_ : I_CMD_NONE;
-    if (initial != I_CMD_NONE) {
-        moveToCommand(initial);
-    } else {
-        moveToCommand(I_CMD_ARPG);
+static bool IsSequencerCommand(FourCC command) {
+    switch (command) {
+    case I_CMD_ARPG:
+    case I_CMD_DLAY:
+    case I_CMD_GROV:
+    case I_CMD_HOP:
+    case I_CMD_IRTG: // Handled by the player during table playback.
+    case I_CMD_KILL:
+    case I_CMD_LEGA:
+    case I_CMD_PFIN:
+    case I_CMD_PTCH:
+    case I_CMD_RTRG:
+    case I_CMD_STOP:
+    case I_CMD_TABL:
+    case I_CMD_TMPO:
+        return true;
+    default:
+        return false;
     }
+}
+
+CommandSelectorModal::CommandSelectorModal(View &parentView, FourCC *liveTarget,
+                                           ModalViewCallback previewCb,
+                                           Layout layout)
+    : ModalView(parentView), instrumentHeadingRow_(-1), selectedRow_(0),
+      selectedCol_(0), selectedCommand_(I_CMD_NONE), parentView_(parentView),
+      liveTarget_(liveTarget), savedCmd_(liveTarget ? *liveTarget : I_CMD_NONE),
+      previewCb_(previewCb) {
+    const bool groupCommands = layout == PhraseGroups;
+    if (groupCommands) {
+        cells_.resize(GRID_COLUMNS, I_CMD_NONE); // Seq FX heading
+        for (int i = 1; i < CommandList::GetCount(); ++i) {
+            FourCC command = CommandList::GetAt(i);
+            if (IsSequencerCommand(command)) {
+                cells_.push_back(command);
+            }
+        }
+        instrumentHeadingRow_ = rowCount() + 1;
+        cells_.resize((instrumentHeadingRow_ + 1) * GRID_COLUMNS, I_CMD_NONE);
+    }
+
+    for (int i = 1; i < CommandList::GetCount(); ++i) {
+        FourCC command = CommandList::GetAt(i);
+        if (!groupCommands || !IsSequencerCommand(command)) {
+            cells_.push_back(command);
+        }
+    }
+
+    moveToCommand(CommandList::IndexOf(savedCmd_) > 0 ? savedCmd_ : I_CMD_ARPG);
 }
 
 CommandSelectorModal::~CommandSelectorModal() {}
 
-int CommandSelectorModal::commandToRow(FourCC command) const {
-    int idx = CommandList::IndexOf(command) - 1;
-    if (idx < 0) {
-        return 0;
-    }
-    return idx / GRID_COLUMNS;
-}
-
-int CommandSelectorModal::commandToCol(FourCC command) const {
-    int idx = CommandList::IndexOf(command) - 1;
-    if (idx < 0) {
-        return 0;
-    }
-    return idx % GRID_COLUMNS;
+int CommandSelectorModal::rowCount() const {
+    return (cells_.size() + GRID_COLUMNS - 1) / GRID_COLUMNS;
 }
 
 FourCC CommandSelectorModal::cellAtGridPos(int row, int col) const {
-    int count = GetDisplayCommandCount();
-    int index = row * GRID_COLUMNS + col;
-    if (index >= count || index < 0) {
-        return I_CMD_NONE;
-    }
-    return GetDisplayCommandAt(index);
+    size_t index = row * GRID_COLUMNS + col;
+    return index < cells_.size() ? cells_[index] : I_CMD_NONE;
 }
 
 void CommandSelectorModal::moveToCommand(FourCC command) {
-    int idx = CommandList::IndexOf(command);
-    if (idx < 0) {
-        command = I_CMD_ARPG;
+    for (size_t index = 0; index < cells_.size(); ++index) {
+        if (cells_[index] == command) {
+            selectedCommand_ = command;
+            selectedRow_ = index / GRID_COLUMNS;
+            selectedCol_ = index % GRID_COLUMNS;
+            return;
+        }
     }
-    selectedCommand_ = command;
-    selectedRow_ = commandToRow(command);
-    selectedCol_ = commandToCol(command);
 }
 
 void CommandSelectorModal::navigateGrid(int deltaRow, int deltaCol) {
-    int count = GetDisplayCommandCount();
-    int rows = (count + GRID_COLUMNS - 1) / GRID_COLUMNS;
+    int rows = rowCount();
 
     int newRow = selectedRow_;
     int newCol = selectedCol_;
@@ -97,10 +104,10 @@ void CommandSelectorModal::navigateGrid(int deltaRow, int deltaCol) {
             selectedRow_ = newRow;
             selectedCol_ = newCol;
             selectedCommand_ = candidate;
-            if (liveTarget_) {
-                *liveTarget_ = selectedCommand_;
-            }
             if (previewCb_) {
+                if (liveTarget_) {
+                    *liveTarget_ = selectedCommand_;
+                }
                 previewCb_(parentView_, *this);
             }
             return;
@@ -132,10 +139,13 @@ void CommandSelectorModal::ProcessButtonMask(unsigned short mask,
         isDirty_ = true;
     } else if (shortcuts.Matches(Shortcuts::CommandSelectorConfirm, mask,
                                  pressed)) {
+        if (liveTarget_) {
+            *liveTarget_ = selectedCommand_;
+        }
         EndModal(1); // Confirm selection
     } else if (shortcuts.Matches(Shortcuts::CommandSelectorCancel, mask,
                                  pressed)) {
-        if (liveTarget_) {
+        if (previewCb_ && liveTarget_) {
             *liveTarget_ = savedCmd_;
         }
         EndModal(0); // Cancel
@@ -143,13 +153,17 @@ void CommandSelectorModal::ProcessButtonMask(unsigned short mask,
 }
 
 void CommandSelectorModal::DrawView() {
-    int count = GetDisplayCommandCount();
-    int rows = (count + GRID_COLUMNS - 1) / GRID_COLUMNS;
-    int width = GRID_COLUMNS * 5;
+    int rows = rowCount();
+    int width = CommandSelectorCommon::getPopupInnerWidth();
 
     SetWindow(width, rows);
 
     GUITextProperties props;
+    if (instrumentHeadingRow_ >= 0) {
+        SetColor(CD_COL_TITLE);
+        DrawString(0, 0, "Seq FX", props);
+        DrawString(0, instrumentHeadingRow_, "Inst FX", props);
+    }
 
     // Draw grid
     char cellStr[6];
@@ -166,7 +180,8 @@ void CommandSelectorModal::DrawView() {
 
             props.invert_ = isSelected;
             SetColor(isSelected ? CD_HILITE2 : CD_NORMAL);
-            DrawString(c * 5, r, cellStr, props);
+            DrawString(c * CommandSelectorCommon::kCellPitch, r, cellStr,
+                       props);
         }
     }
 
@@ -178,7 +193,6 @@ void CommandSelectorModal::DrawView() {
         // Clear legend area first so shorter lines don't leave stale text.
         View::DrawString(10, i, "                              ", props);
         View::DrawString(10, i, cmdStr[i].c_str(), props);
-
     }
 }
 

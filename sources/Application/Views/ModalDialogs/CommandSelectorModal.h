@@ -1,15 +1,18 @@
 #ifndef _COMMAND_SELECTOR_MODAL_H_
 #define _COMMAND_SELECTOR_MODAL_H_
 
+#include "Application/Instruments/CommandList.h"
 #include "Application/Views/BaseClasses/ModalView.h"
 #include "Application/Views/BaseClasses/View.h"
-#include "Application/Instruments/CommandList.h"
 #include "Application/Views/CommandSelectorCommon.h"
+#include <vector>
 
 class CommandSelectorModal : public ModalView {
   public:
+    enum Layout { Flat, PhraseGroups };
+
     CommandSelectorModal(View &parentView, FourCC *liveTarget,
-                        ModalViewCallback previewCb = 0);
+                         ModalViewCallback previewCb = 0, Layout layout = Flat);
     virtual ~CommandSelectorModal();
 
     virtual void ProcessButtonMask(unsigned short mask, bool pressed);
@@ -20,10 +23,12 @@ class CommandSelectorModal : public ModalView {
   private:
     void navigateGrid(int deltaRow, int deltaCol);
     void moveToCommand(FourCC command);
-    int commandToRow(FourCC command) const;
-    int commandToCol(FourCC command) const;
     FourCC cellAtGridPos(int row, int col) const;
 
+    int rowCount() const;
+
+    std::vector<FourCC> cells_;
+    int instrumentHeadingRow_;
     int selectedRow_;
     int selectedCol_;
     FourCC selectedCommand_;

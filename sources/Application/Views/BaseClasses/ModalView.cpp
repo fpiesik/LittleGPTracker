@@ -1,7 +1,8 @@
 #include "ModalView.h"
 
 ModalView::ModalView(View &v)
-    : View(v.w_, v.viewData_), finished_(false), returnCode_(0){};
+    : View(v.w_, v.viewData_), finished_(false), returnCode_(0), left_(0),
+      top_(0), width_(0), height_(0){};
 
 ModalView::~ModalView(){};
 
@@ -22,6 +23,11 @@ void ModalView::DrawString(int x, int y, const char *txt,
     View::DrawString(x + left_, y + top_, txt, props);
 };
 
+bool ModalView::ContainsPoint(const GUIPoint &point) const {
+    return width_ > 0 && point._x >= left_ - 2 && point._x <= left_ + width_ + 1 &&
+           point._y >= top_ - 2 && point._y <= top_ + height_ + 1;
+}
+
 void ModalView::SetWindow(int width, int height) {
 
     if (width > 36) {
@@ -31,6 +37,8 @@ void ModalView::SetWindow(int width, int height) {
         height = 26;
     };
 
+    width_ = width;
+    height_ = height;
     left_ = 20 - width / 2;
     top_ = 10 - height / 2;
     if (top_ < 2) {

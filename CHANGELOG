@@ -1,4 +1,6 @@
 Unreleased
+    Group Phrase commands under Seq FX and Inst FX in the command selector
+    and apply the highlighted command when confirmed with A.
     Paste the clipboard with SELECT+A in Song, Chain, Phrase and Table, with
     a shared selection_paste shortcut in shortcuts.xml.
     Add Duplicate, Reverse and Invert to the Sample Editor's Process operations

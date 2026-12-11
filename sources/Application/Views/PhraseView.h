@@ -18,7 +18,6 @@ class PhraseView : public View {
     virtual void OnPlayerUpdate(PlayerEventType, unsigned int tick = 0);
     virtual void OnFocus();
     void onCommandSelectorResult(ModalView &d);
-    void onCommandSelectorPreview(ModalView &d);
 
   protected:
     void switchView(ViewType destination);
@@ -64,7 +63,7 @@ class PhraseView : public View {
     int lastInstr_;
     int lastCmd_;
     int lastParam_;
-    bool commandSelectorModalActive_;
+    ModalView *commandSelectorModal_;
     Phrase *phrase_;
     int lastPlayingPos_;
     Variable cmdEdit_;

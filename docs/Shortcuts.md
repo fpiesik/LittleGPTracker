@@ -466,10 +466,13 @@ release binding. Other views retain their own bindings.
 
 ## Command selector
 
+In Phrase, the command selector shows Seq FX above Inst FX.
+
 The `command_selector.up`, `.down`, `.left` and `.right` bindings move the
-highlight and preview the selected command. The defaults are the corresponding
-directions. A confirms (`command_selector.confirm`). B cancels and restores
-the command that was present when the dialog opened (`command_selector.cancel`).
+highlight. The defaults are the corresponding directions. Table previews the
+highlighted command. A confirms the selection (`command_selector.confirm`).
+In Phrase, this is when the selected command is applied. B cancels
+(`command_selector.cancel`) and restores the original command in Table.
 All six bindings use `event="press"`. Overlapping chords resolve in the order
 up, down, left, right, confirm, cancel. For example, holding A while pressing
 an arrow moves the highlight and keeps the selector open.

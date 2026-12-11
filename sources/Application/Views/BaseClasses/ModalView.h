@@ -11,6 +11,7 @@ class ModalView : public View {
 
     bool IsFinished();
     int GetReturnCode();
+    bool ContainsPoint(const GUIPoint &point) const;
 
   protected:
     void SetWindow(int width, int height);
@@ -24,5 +25,7 @@ class ModalView : public View {
     int returnCode_;
     int left_;
     int top_;
+    int width_;
+    int height_;
 };
 #endif

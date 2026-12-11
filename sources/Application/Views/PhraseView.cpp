@@ -21,10 +21,6 @@ static void CommandSelectorCallback(View &v, ModalView &d) {
     ((PhraseView &)v).onCommandSelectorResult(d);
 }
 
-static void CommandSelectorPreviewCallback(View &v, ModalView &d) {
-    ((PhraseView &)v).onCommandSelectorPreview(d);
-}
-
 PhraseView::PhraseView(GUIWindow &w, ViewData *viewData)
     : View(w, viewData), cmdEdit_("edit", FCC_EDIT, 0) {
     phrase_ = viewData_->song_->phrase_;
@@ -40,7 +36,7 @@ PhraseView::PhraseView(GUIWindow &w, ViewData *viewData)
     lastInstr_ = 0;
     lastCmd_ = I_CMD_NONE;
     lastParam_ = 0;
-    commandSelectorModalActive_ = false;
+    commandSelectorModal_ = 0;
 
     clipboard_.active_ = false;
     clipboard_.width_ = 0;
@@ -137,31 +133,25 @@ FourCC *PhraseView::getCurrentCommandPointer() {
 void PhraseView::enterCommandSelector() {
     FourCC *cmdPtr = getCurrentCommandPointer();
     if (!cmdPtr) return;
-    commandSelectorModalActive_ = true;
-    DoModal(new CommandSelectorModal(*this, cmdPtr, CommandSelectorPreviewCallback),
-            CommandSelectorCallback);
+    commandSelectorModal_ = new CommandSelectorModal(
+        *this, cmdPtr, 0, CommandSelectorModal::PhraseGroups);
+    DoModal(commandSelectorModal_, CommandSelectorCallback);
 }
 
 void PhraseView::onCommandSelectorResult(ModalView &d) {
-    commandSelectorModalActive_ = false;
-    CommandSelectorModal &modal = (CommandSelectorModal &)d;
-    if (modal.GetReturnCode() == 1) {
+    commandSelectorModal_ = 0;
+    if (d.GetReturnCode() == 1) {
         FourCC *cmd = getCurrentCommandPointer();
         if (cmd) {
             lastCmd_ = *cmd;
+            Player *player = Player::GetInstance();
+            if (!player->IsRunning() || viewData_->playMode_ == PM_AUDITION) {
+                player->OnStartButton(PM_AUDITION, viewData_->songX_, false,
+                                      viewData_->chainRow_);
+            }
         }
     }
     isDirty_ = true;
-}
-
-void PhraseView::onCommandSelectorPreview(ModalView &) {
-    isDirty_ = true;
-    Player *player = Player::GetInstance();
-    // Don't audition when in playback, allow when browsing around
-    if (!player->IsRunning() || viewData_->playMode_ == PM_AUDITION) {
-        player->OnStartButton(PM_AUDITION, viewData_->songX_, false,
-                              viewData_->chainRow_);
-    }
 }
 
 void PhraseView::updateCursorValue(ViewUpdateDirection direction, int xOffset,
@@ -1456,8 +1446,7 @@ void PhraseView::OnPlayerUpdate(PlayerEventType eventType, unsigned int tick) {
     SetColor(CD_NORMAL);
 
     pos._y = anchor._y + lastPlayingPos_;
-    if (!commandSelectorModalActive_ ||
-        !CommandSelectorCommon::popupContainsPoint(anchor, pos._x, pos._y)) {
+    if (!commandSelectorModal_ || !commandSelectorModal_->ContainsPoint(pos)) {
         DrawString(pos._x, pos._y, " ", props);
     }
 
@@ -1473,9 +1462,8 @@ void PhraseView::OnPlayerUpdate(PlayerEventType eventType, unsigned int tick) {
                         viewData_->currentPhrase_ &&
                     viewData_->playMode_ != PM_AUDITION) {
                     pos._y = anchor._y + viewData_->phrasePlayPos_[i];
-                    if (!commandSelectorModalActive_ ||
-                        !CommandSelectorCommon::popupContainsPoint(
-                            anchor, pos._x, pos._y)) {
+                    if (!commandSelectorModal_ ||
+                        !commandSelectorModal_->ContainsPoint(pos)) {
                         if (!player->IsChannelMuted(i)) {
                             SetColor(CD_PLAY);
                             DrawString(pos._x, pos._y, ">", props);
@@ -1506,9 +1494,8 @@ void PhraseView::OnPlayerUpdate(PlayerEventType eventType, unsigned int tick) {
                                            SONG_CHANNEL_COUNT * songPos;
                     if (*chain == viewData_->currentChain_) {
                         char *indicator = player->GetLiveIndicator(i);
-                        if (!commandSelectorModalActive_ ||
-                            !CommandSelectorCommon::popupContainsPoint(
-                                anchor, pos._x, pos._y)) {
+                        if (!commandSelectorModal_ ||
+                            !commandSelectorModal_->ContainsPoint(pos)) {
                             DrawString(pos._x, pos._y, indicator, props);
                         }
                         break;
