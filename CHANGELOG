@@ -1,4 +1,10 @@
 Unreleased
+    Use X+Left in the sample browser to go up one folder, just like [..].
+    Group Project settings and actions in two columns. Show the project name
+    in the title and remove the build number from this view.
+    Keep FX descriptions aligned when opening the command selector in Phrase and Table.
+    Group sampler controls in two columns with Feedback below Filter.
+    Show bars for Volume, Pan, Attenuation and Cutoff on pixel displays.
     Align titles and row numbers one cell from the left in Song, Chain,
     Phrase, Table and Groove.
     Add FX3 to Phrase. Process all three commands from left to right and

@@ -53,7 +53,7 @@ bool View::UsesLargeText() const {
             viewType_ == VT_PHRASE || viewType_ == VT_TABLE ||
             viewType_ == VT_TABLE2 || viewType_ == VT_GROOVE ||
             viewType_ == VT_MIXER || viewType_ == VT_INSTRUMENT ||
-            viewType_ == VT_SAMPLE_EDITOR) &&
+            viewType_ == VT_PROJECT || viewType_ == VT_SAMPLE_EDITOR) &&
            w_.GetRect().Width() == 480;
 }
 
@@ -79,6 +79,10 @@ void View::WaitForObject() {
 
 void View::Unlock() { locked_ = false; }
 
+int View::GetTrackIndicatorColumn() {
+    return viewType_ == VT_MIXER ? GetAnchor()._x : GetGridAnchor()._x;
+}
+
 int View::GetTrackIndicatorRow() const {
     return UsesLargeText() ? largeTextRows_ - trackIndicatorRows_
                            : AppWindow::SCREEN_ROWS - trackIndicatorRows_;
@@ -90,8 +94,12 @@ void View::drawMap(bool withTrackIndicators) {
         const bool largeText = UsesLargeText();
         // Leave a blank row under the four-row map and room beside the Song
         // meter.
-        const int mapTop =
-            withTrackIndicators ? GetTrackIndicatorRow() - 5 : 26;
+        const int mapTop = withTrackIndicators
+                               ? GetTrackIndicatorRow() - 5
+                               : (largeText && (viewType_ == VT_INSTRUMENT ||
+                                                viewType_ == VT_PROJECT)
+                                      ? largeTextRows_ - 6
+                                      : 26);
         GUIPoint pos(anchor._x + SONG_CHANNEL_COUNT * 3 + (largeText ? 3 : 1),
                      mapTop);
         GUITextProperties props;
@@ -184,7 +192,7 @@ void View::drawNotes() {
         player->IsRunning() && viewData_->playMode_ != PM_AUDITION;
     GUITextProperties props;
     props.invert_ = true;
-    const int firstTrack = GetAnchor()._x;
+    const int firstTrack = GetTrackIndicatorColumn();
     for (int i = 0; i < SONG_CHANNEL_COUNT; ++i) {
         const int column = firstTrack + i * 3;
         SetColor(i == viewData_->songX_ ? CD_HILITE2 : CD_HILITE1);

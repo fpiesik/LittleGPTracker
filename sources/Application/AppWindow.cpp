@@ -333,6 +333,8 @@ void AppWindow::Flush() {
     unsigned char *previous = _preScreen;
     unsigned char *currentProp = _charScreenProp;
     unsigned char *previousProp = _preScreenProp;
+    const int indicatorColumn =
+        _currentView ? _currentView->GetTrackIndicatorColumn() : SCREEN_COLUMNS;
     const int indicatorRow =
 #ifdef SDL2
         largeText ? View::largeTextRows_ - View::trackIndicatorRows_ :
@@ -420,8 +422,9 @@ void AppWindow::Flush() {
                 }
                 GUIPoint drawPos = pos;
                 if (y >= indicatorRow &&
-                    y < indicatorRow + View::trackIndicatorRows_ && x >= 5 &&
-                    x < 5 + SONG_CHANNEL_COUNT * 3) {
+                    y < indicatorRow + View::trackIndicatorRows_ &&
+                    x >= indicatorColumn &&
+                    x < indicatorColumn + SONG_CHANNEL_COUNT * 3) {
                     drawPos._x -= charWidth_ / 2;
                 }
                 GUIWindow::DrawChar(*current, drawPos, props);
@@ -533,7 +536,7 @@ void AppWindow::LoadProject(const Path &p) {
     _phraseView = new PhraseView((*this), _viewData);
     _phraseView->AddObserver((*this));
 
-    _projectView = new ProjectView((*this), _viewData);
+    _projectView = new ProjectView((*this), _viewData, _root.GetName());
     _projectView->AddObserver((*this));
     _midiOptionsView = new MidiOptionsView(*this, _viewData);
     _midiOptionsView->AddObserver(*this);

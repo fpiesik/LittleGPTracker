@@ -199,6 +199,8 @@ const DefaultBinding defaults[] = {
     {"sample_browser.preview_next", "START+DOWN", "A+B", true},
     {"sample_browser.load", "START+RIGHT", "A+B", true},
     {"sample_browser.parent", "START+LEFT", "A+B", true},
+    {"sample_browser.parent_alt", "R+LEFT", "DOWN+RIGHT+UP+L+B+A+START+SELECT",
+     true},
     {"sample_browser.previous", "UP", "LEFT+DOWN+RIGHT+L+B+A+R+START+SELECT",
      true},
     {"sample_browser.next", "DOWN", "LEFT+RIGHT+UP+L+B+A+R+START+SELECT", true},

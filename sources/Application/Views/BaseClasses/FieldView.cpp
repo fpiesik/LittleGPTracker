@@ -1,4 +1,5 @@
 #include "FieldView.h"
+#include "Application/AppWindow.h"
 #include "System/Console/Trace.h"
 
 FieldView::FieldView(GUIWindow &w,ViewData *data):View(w,data),T_SimpleList<UIField>(true) {
@@ -288,4 +289,55 @@ int FieldView::GetFocusIndex() {
 		focusIndex++ ;
 	} ;
 	return focusIndex ;
+}
+
+void FieldView::processColumnNavigation(unsigned short direction, int split) {
+    // Keep vertical navigation in the same column across section gaps.
+    UIField *target = 0;
+    if (GetFocus() && (direction == EPBM_UP || direction == EPBM_DOWN)) {
+        const GUIPoint pos = GetFocus()->GetPosition();
+        int nearest = AppWindow::SCREEN_ROWS;
+        IteratorPtr<UIField> fields(GetIterator());
+        for (fields->Begin(); !fields->IsDone(); fields->Next()) {
+            UIField &field = fields->CurrentItem();
+            const GUIPoint other = field.GetPosition();
+            const int delta =
+                (other._y - pos._y) * (direction == EPBM_UP ? -1 : 1);
+            const bool sameColumn = split
+                                        ? (pos._x < split) == (other._x < split)
+                                        : pos._x == other._x;
+            if (!field.IsStatic() && sameColumn && delta > 0 &&
+                delta < nearest) {
+                target = &field;
+                nearest = delta;
+            }
+        }
+    }
+    if (target) {
+        SetFocus(target);
+        isDirty_ = true;
+    } else {
+        FieldView::ProcessButtonMask(direction);
+    }
+}
+
+void FieldView::drawBar(int column, int row, int value, int maximum, bool pan) {
+    AppWindow &window = static_cast<AppWindow &>(w_);
+    if (!window.SupportsPixelRects())
+        return;
+    const int width = 5 * AppWindow::GetCharWidth();
+    const int x = column * AppWindow::GetCharWidth();
+    const int y =
+        row * AppWindow::GetCharHeight() + AppWindow::GetCharHeight() / 2;
+    window.AddPixelRect(GUIRect(x, y, x + width, y + 1), CD_BORDER);
+    if (pan) {
+        const int cursor = x + value * (width - 2) / maximum;
+        window.AddPixelRect(GUIRect(cursor, y - 3, cursor + 2, y + 4),
+                            CD_HILITE1);
+    } else if (value) {
+        window.AddPixelRect(GUIRect(x, y - 2,
+                                    x + (value * width + maximum - 1) / maximum,
+                                    y + 2),
+                            CD_HILITE1);
+    }
 }

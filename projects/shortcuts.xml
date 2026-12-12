@@ -188,6 +188,7 @@
     <BIND action="sample_browser.preview_next" keys="START+DOWN" exclude="A+B" event="press" />
     <BIND action="sample_browser.load" keys="START+RIGHT" exclude="A+B" event="press" />
     <BIND action="sample_browser.parent" keys="START+LEFT" exclude="A+B" event="press" />
+    <BIND action="sample_browser.parent_alt" keys="R+LEFT" exclude="DOWN+RIGHT+UP+L+B+A+START+SELECT" event="press" />
     <BIND action="sample_browser.previous" keys="UP" exclude="LEFT+DOWN+RIGHT+L+B+A+R+START+SELECT" event="press" />
     <BIND action="sample_browser.next" keys="DOWN" exclude="LEFT+RIGHT+UP+L+B+A+R+START+SELECT" event="press" />
     <BIND action="sample_browser.left" keys="LEFT" exclude="DOWN+RIGHT+UP+L+B+A+R+START+SELECT" event="press" />

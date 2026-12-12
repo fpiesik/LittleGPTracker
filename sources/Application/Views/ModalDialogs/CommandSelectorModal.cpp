@@ -186,8 +186,9 @@ void CommandSelectorModal::DrawView() {
     std::string *cmdStr = getHelpLegend(selectedCommand_);
     for (int i = 0; i < 3; i++) {
         // Clear legend area first so shorter lines don't leave stale text.
-        View::DrawString(10, i, "                              ", props);
-        View::DrawString(10, i, cmdStr[i].c_str(), props);
+        View::DrawString(gridMargin + 10, i, "                              ",
+                         props);
+        View::DrawString(gridMargin + 10, i, cmdStr[i].c_str(), props);
     }
 }
 

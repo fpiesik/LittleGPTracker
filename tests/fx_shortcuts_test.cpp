@@ -229,9 +229,25 @@ int main() {
     assert(shortcuts.Matches(Shortcuts::FxReset, EPBM_SELECT | EPBM_A, true));
     view.RemoveObserver(currentSwitch);
     legacy.RemoveObserver(oldSwitch);
-    ProjectView project(window, &data);
+    ProjectView project(window, &data, "lgpt_test");
     project.ProcessButtonMask(EPBM_DOWN, true);
-    assert(project.GetFocusIndex() == 1);
+    assert(static_cast<UIIntVarField *>(project.GetFocus())->GetVariableID() ==
+           VAR_TRANSPOSE);
+    project.ProcessButtonMask(EPBM_DOWN, true);
+    assert(static_cast<UIIntVarField *>(project.GetFocus())->GetVariableID() ==
+           VAR_SCALE);
+    project.ProcessButtonMask(EPBM_RIGHT, true);
+    assert(static_cast<UIIntVarField *>(project.GetFocus())->GetVariableID() ==
+           VAR_SOFTCLIP_GAIN);
+    project.ProcessButtonMask(EPBM_DOWN, true);
+    assert(static_cast<UIIntVarField *>(project.GetFocus())->GetVariableID() ==
+           VAR_RENDER);
+    project.ProcessButtonMask(EPBM_DOWN, true);
+    assert(project.GetFocus()->GetPosition()._y == 10);
+    for (int i = 0; i < 5; ++i)
+        project.ProcessButtonMask(EPBM_UP, true);
+    assert(static_cast<UIIntVarField *>(project.GetFocus())->GetVariableID() ==
+           VAR_MASTERVOL);
     Variable &master =
         static_cast<UIIntVarField *>(project.GetFocus())->GetVariable();
     master.SetInt(50);

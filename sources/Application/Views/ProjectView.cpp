@@ -1,4 +1,5 @@
 #include "ProjectView.h"
+#include "Application/AppWindow.h"
 #include "Application/Controllers/Shortcuts.h"
 #include "Application/Mixer/MixerService.h"
 #include "Application/Model/ProjectDatas.h"
@@ -10,7 +11,6 @@
 #include "BaseClasses/UIActionField.h"
 #include "BaseClasses/UIField.h"
 #include "BaseClasses/UIIntVarField.h"
-#include "BaseClasses/UIStaticField.h"
 #include "BaseClasses/UITempoField.h"
 #include "System/System/System.h"
 
@@ -172,115 +172,91 @@ static void PurgeCallback(View &v,ModalView &dialog) {
 	((ProjectView &)v).OnPurgeInstruments(dialog.GetReturnCode()==MBL_YES) ;
 } ;
 
-ProjectView::ProjectView(GUIWindow &w,ViewData *data):FieldView(w,data) {
+namespace {
+const bool compact = AppWindow::SCREEN_COLUMNS == 40;
+const int rightColumn = compact ? 21 : 24;
+const int masterValue = rightColumn + (compact ? 8 : 10);
 
-    lastClock_ = 0;
-    lastTick_ = 0;
-
-	project_=data->project_ ;
-
-	GUIPoint position=GetAnchor() ;
-	
-	Variable *v=project_->FindVariable(VAR_TEMPO) ;
-    UITempoField *f = new UITempoField(
-        ACTION_TEMPO_CHANGED, position, *v, "Tempo: %d [%2.2x]  ",
-        Project::MIN_EDIT_TEMPO, Project::MAX_EDIT_TEMPO, 1, 10);
-    T_SimpleList<UIField>::Insert(f) ;
-	f->AddObserver(*this) ;
-	tempoField_=f ;
-
-    v = project_->FindVariable(VAR_MASTERVOL);
-    position._y += 1;
-    UIIntVarField *field =
-        new UIIntVarField(position, *v, "Master: %d", 10, 100, 1, 10);
-    T_SimpleList<UIField>::Insert(field);
-
-    v = project_->FindVariable(VAR_PREGAIN);
-    position._y += 2;
-    field = new UIIntVarField(position, *v, "Drive: %d", 10, 200, 1, 10);
-    T_SimpleList<UIField>::Insert(field);
-
-    position._y += 1;
-    v = project_->FindVariable(VAR_SOFTCLIP);
-    field = new UIIntVarField(position, *v, "Type: %s", 0, 4, 1, 4);
-    T_SimpleList<UIField>::Insert(field);
-
-    v = project_->FindVariable(VAR_SOFTCLIP_GAIN);
-    position._x += 13;
-    field = new UIIntVarField(position, *v, "%s", 0, 1, 1, 1);
-    T_SimpleList<UIField>::Insert(field);
-    position._x -= 13;
-
-    v = project_->FindVariable(VAR_TRANSPOSE);
-    position._y += 2;
-    UIIntVarField *f2=new UIIntVarField(position,*v,"Transpose: %3.2d",-48,48,0x1,0xC) ;
-	T_SimpleList<UIField>::Insert(f2) ;
-
-    v = project_->FindVariable(VAR_SCALE);
-	// if scale name is not found, set the default chromatic scale
-	if (v->GetInt() < 0) {
-		v->SetInt(0);
+class ExitField : public UIActionField {
+  public:
+    ExitField(GUIPoint &pos) : UIActionField("EXIT", ACTION_QUIT, pos) {}
+    void Draw(GUIWindow &window, int offset) {
+        if (HasFocus()) {
+            UIActionField::Draw(window, offset);
+            return;
+        }
+        GUITextProperties props;
+        GUIPoint pos = GetPosition();
+        pos._y += offset;
+        static_cast<AppWindow &>(window).SetColor(CD_PLAY);
+        window.DrawString(GetString(), pos, props);
     }
-    position._y += 1;
-    field =
-        new UIIntVarField(position, *v, "Scale: %s", 0, scaleCount - 1, 1, 10);
-    T_SimpleList<UIField>::Insert(field);
+};
+} // namespace
 
-    position._y += 2;
-    UIActionField *a1 =
-        new UIActionField("Compact Sequencer", ACTION_PURGE, position);
-    a1->AddObserver(*this);
-    T_SimpleList<UIField>::Insert(a1);
+ProjectView::ProjectView(GUIWindow &w, ViewData *data, const std::string &name)
+    : FieldView(w, data), project_(data->project_),
+      projectName_(name.compare(0, 5, "lgpt_") == 0 ? name.substr(5) : name),
+      lastTick_(0), lastClock_(0) {
+    GUIPoint pos(11, 3);
+    UITempoField *tempo = new UITempoField(
+        ACTION_TEMPO_CHANGED, pos, *project_->FindVariable(VAR_TEMPO),
+        "%d [%02X]", Project::MIN_EDIT_TEMPO, Project::MAX_EDIT_TEMPO, 1, 10);
+    Insert(tempo);
+    tempo->AddObserver(*this);
+    tempoField_ = tempo;
 
-    position._y += 1;
-    a1 = new UIActionField("Compact Instruments", ACTION_PURGE_INSTRUMENT,
-                           position);
-    a1->AddObserver(*this);
-    T_SimpleList<UIField>::Insert(a1);
+    Variable *scale = project_->FindVariable(VAR_SCALE);
+    if (scale->GetInt() < 0)
+        scale->SetInt(0);
+    const struct {
+        FourCC id;
+        int x, y;
+        const char *format;
+        int min, max, step;
+    } fields[] = {{VAR_MASTERVOL, masterValue, 3, "%d", 10, 100, 10},
+                  {VAR_PREGAIN, masterValue, 4, "%d", 10, 200, 10},
+                  {VAR_SOFTCLIP, masterValue, 5, "%s", 0, 4, 4},
+                  {VAR_SOFTCLIP_GAIN, masterValue, 6, "%s", 0, 1, 1},
+                  {VAR_TRANSPOSE, 11, 4, "%3.2d", -48, 48, 12},
+                  {VAR_SCALE, 1, 6, "%s", 0, scaleCount - 1, 10},
+                  {VAR_RENDER, masterValue, 9, "%s", 0,
+                   project_->MAX_RENDER_MODE - 1, 2}};
+    for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); ++i) {
+        GUIPoint value(fields[i].x, fields[i].y);
+        Insert(new UIIntVarField(value, *project_->FindVariable(fields[i].id),
+                                 fields[i].format, fields[i].min, fields[i].max,
+                                 1, fields[i].step));
+    }
 
-    position._y += 2;
-    a1 = new UIActionField("Load Song", ACTION_LOAD, position);
-    a1->AddObserver(*this);
-    T_SimpleList<UIField>::Insert(a1);
-
-    position._y += 1;
-    a1 = new UIActionField("Save Song", ACTION_SAVE, position);
-    a1->AddObserver(*this);
-    T_SimpleList<UIField>::Insert(a1);
-
-    position._y += 1;
-    a1 = new UIActionField("Save Song As", ACTION_SAVE_AS, position);
-    a1->AddObserver(*this);
-    T_SimpleList<UIField>::Insert(a1);
-
-    position._y += 2;
-    a1 = new UIActionField("Midi Options", ACTION_MIDI_OPTIONS, position);
-    a1->AddObserver(*this);
-    T_SimpleList<UIField>::Insert(a1);
-
-    position._y += 2;
-    v = project_->FindVariable(VAR_RENDER);
-    NAssert(v);
-    field = new UIIntVarField(position, *v, "Render: %s", 0,
-                              project_->MAX_RENDER_MODE - 1, 1, 2);
-    T_SimpleList<UIField>::Insert(field);
-
-    position._y += 2;
+    const struct {
+        const char *label;
+        FourCC action;
+        int x, y;
+    } actions[] = {
+        {"LOAD SONG", ACTION_LOAD, 1, 9},
+        {"SAVE SONG", ACTION_SAVE, 1, 10},
+        {"SAVE SONG AS", ACTION_SAVE_AS, 1, 11},
+        {"COMPACT SEQUENCER", ACTION_PURGE, 1, 14},
+        {"COMPACT INSTRUMENTS", ACTION_PURGE_INSTRUMENT, 1, 15},
+        {"MIDI OPTIONS", ACTION_MIDI_OPTIONS, rightColumn, 11},
 #if defined(PLATFORM_X64)
-    position._y -= 1;
-    a1 = new UIActionField("Record Options", ACTION_RECORD_OPTIONS, position);
-    a1->AddObserver(*this);
-    T_SimpleList<UIField>::Insert(a1);
-    position._y += 1;
-    a1 = new UIActionField("Settings", ACTION_SETTINGS, position);
-    a1->AddObserver(*this);
-    T_SimpleList<UIField>::Insert(a1);
-    position._y += 1;
+        {"RECORD OPTIONS", ACTION_RECORD_OPTIONS, rightColumn, 10},
+        {"SETTINGS", ACTION_SETTINGS, rightColumn, 14},
 #endif
-    a1 = new UIActionField("Exit", ACTION_QUIT, position);
-    a1->AddObserver(*this);
-    T_SimpleList<UIField>::Insert(a1);
-
+    };
+    for (size_t i = 0; i < sizeof(actions) / sizeof(actions[0]); ++i) {
+        GUIPoint location(actions[i].x, actions[i].y);
+        UIActionField *action =
+            new UIActionField(actions[i].label, actions[i].action, location);
+        action->AddObserver(*this);
+        Insert(action);
+    }
+    GUIPoint exitPos(rightColumn, 15);
+    ExitField *exit = new ExitField(exitPos);
+    exit->AddObserver(*this);
+    Insert(exit);
+    SetFocus(tempo);
 }
 
 ProjectView::~ProjectView() {
@@ -309,7 +285,7 @@ void ProjectView::ProcessButtonMask(unsigned short mask, bool pressed) {
     for (unsigned i = 0; i < sizeof(fields) / sizeof(fields[0]); ++i)
         if (keys.Matches(fields[i].action, mask, pressed))
             fieldMask |= fields[i].fieldMask;
-    FieldView::ProcessButtonMask(fieldMask);
+    processColumnNavigation(fieldMask, rightColumn);
 
     if (keys.Matches(Shortcuts::ProjectSong, mask, pressed)) {
         ViewType type = VT_SONG;
@@ -335,16 +311,36 @@ void ProjectView::DrawView() {
     Clear();
 
     GUITextProperties props;
-    GUIPoint pos=GetTitlePosition() ;
-
-// Draw title
-
-	char projectString[80] ;
-    sprintf(projectString, "Project (Build %s.%s.%s)", PROJECT_NUMBER,
-            PROJECT_RELEASE, BUILD_COUNT);
-
+    const int titleRow = GetTitlePosition()._y;
+    SetColor(CD_ROW);
+    DrawString(1, titleRow, "PROJECT", props);
     SetColor(CD_NORMAL);
-    DrawString(pos._x,pos._y,projectString,props) ;
+    const int columns = UsesLargeText() ? int(largeTextColumns_)
+                                        : int(AppWindow::SCREEN_COLUMNS);
+    DrawString(11, titleRow, projectName_.substr(0, columns - 12).c_str(),
+               props);
+
+    SetColor(CD_COL_TITLE);
+    DrawString(1, 2, "SONG", props);
+    DrawString(rightColumn, 2, "MASTER", props);
+    DrawString(1, 8, "FILE", props);
+    DrawString(rightColumn, 8, "OUTPUT", props);
+    DrawString(1, 13, "CLEANUP", props);
+    DrawString(rightColumn, 13, "SYSTEM", props);
+
+    SetColor(CD_MUTE);
+    DrawString(1, 3, "TEMPO", props);
+    DrawString(1, 4, "TRANSP", props);
+    DrawString(1, 5, "SCALE", props);
+    DrawString(rightColumn, 3, "VOLUME", props);
+    DrawString(rightColumn, 4, "DRIVE", props);
+    DrawString(rightColumn, 5, "CLIP", props);
+    DrawString(rightColumn, 6, "GAIN", props);
+    DrawString(rightColumn, 9, "RENDER", props);
+    drawBar(masterValue + 4, 3, project_->FindVariable(VAR_MASTERVOL)->GetInt(),
+            100);
+    drawBar(masterValue + 4, 4, project_->FindVariable(VAR_PREGAIN)->GetInt(),
+            200);
 
     FieldView::Redraw();
     drawMap();

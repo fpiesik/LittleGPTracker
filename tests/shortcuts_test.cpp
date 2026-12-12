@@ -224,6 +224,10 @@ int main(int argc, char **argv) {
         assert(defaults.Matches(Shortcuts::EditorBack, mask, true) == back);
         assert(configured.Matches(Shortcuts::EditorBack, mask, true) == back);
         assert(!defaults.Matches(Shortcuts::EditorBack, mask, false));
+        assert(defaults.Matches(Shortcuts::SampleBrowserParentAlt, mask,
+                                true) == back);
+        assert(configured.Matches(Shortcuts::SampleBrowserParentAlt, mask,
+                                  true) == back);
     }
     CheckGroups(configured, defaults);
     // An obsolete exit binding must not discard other custom bindings.

@@ -219,6 +219,25 @@ int main() {
     {
         InstrumentView view(window, &data);
         assert(Focused(view).GetID() == SIP_SAMPLE);
+        view.ProcessButtonMask(EPBM_DOWN, true);
+        assert(Focused(view).GetID() == SIP_TABLE);
+        view.ProcessButtonMask(EPBM_DOWN, true);
+        assert(Focused(view).GetID() == SIP_ROOTNOTE);
+        const int left = view.GetFocus()->GetPosition()._x;
+        view.ProcessButtonMask(EPBM_RIGHT, true);
+        assert(Focused(view).GetID() == SIP_VOLUME);
+        view.ProcessButtonMask(EPBM_DOWN, true);
+        assert(Focused(view).GetID() == SIP_PAN);
+        view.ProcessButtonMask(EPBM_DOWN, true);
+        view.ProcessButtonMask(EPBM_DOWN, true);
+        assert(Focused(view).GetID() == SIP_CRUSH);
+        view.ProcessButtonMask(EPBM_LEFT, true);
+        assert(Focused(view).GetID() == SIP_FILTMODE);
+        for (int i = 0; i < 4; ++i)
+            view.ProcessButtonMask(EPBM_DOWN, true);
+        assert(Focused(view).GetID() == SIP_FBTUNE);
+        assert(view.GetFocus()->GetPosition()._x == left);
+        view.OnFocus();
         CheckInstrumentShortcuts(view, data);
         CheckTableGestures(view);
         view.ProcessButtonMask(EPBM_UP, true);

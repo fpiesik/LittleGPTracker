@@ -18,6 +18,10 @@ bindings). The command selector shared by Phrase and Table has six bindings.
 The startup project picker, project name entry, and confirmation dialogs also support editable bindings.
 Project settings use `project.*` bindings for navigation, field edits, activation,
 tap tempo (B), tempo nudges (B+Left/Right), playback/render and return to Song.
+In Project, Up and Down follow the current column. Left and Right switch
+fields on the same row. The left column groups Song, File and Cleanup. The
+right column groups Master, Output and System. The bars show Volume relative
+to 100 and Drive relative to 200.
 Instrument slot changes (B+Left/Right for one slot, B+Down/Up for sixteen),
 view changes (R+Left to Phrase, R+Down to Table) and playback (START or
 R+START from the beginning) use `instrument.*` bindings. Press A twice on
@@ -29,6 +33,10 @@ release B and press A while still holding L (`clone_table`). The instrument
 now points to the copy. The four direction bindings move focus. The four
 `edit_*` bindings adjust the focused parameter (A plus a direction by default).
 Opening Instrument focuses Sample for Sampler, Model for Plaits, or Channel for MIDI.
+In Sampler, Up and Down stay in the current column while another field is
+available in that direction. Left and Right switch fields on the same row.
+Playback, Filter and Feedback are on the left. Amplifier and Distortion are
+on the right. Volume and Atten use hexadecimal values.
 On the Engine row, hold `engine_modifier` (A) and use the navigation bindings
 to change engines. `clear_sample` purges the focused sampler instrument on its
 Sample row. `clear_table` clears the table assignment. Both default to B+A.
@@ -520,8 +528,10 @@ then perform the highlighted action on the new entry. This can import a file
 when Import is highlighted.
 
 START previews a file or opens a selected folder. START+UP/DOWN browse with
-preview. START+RIGHT imports the selected file and START+LEFT goes to the parent
-folder within the sample library. The combined actions (for example
+preview. START+RIGHT imports the selected file. X+LEFT (right shoulder,
+`R+LEFT` in `sample_browser.parent_alt`) and START+LEFT both go up one
+folder like `[..]` and stop at the sample library root.
+The combined actions (for example
 `preview_next`) have their own bindings and work independently of `preview`.
 All entries use press events.
 

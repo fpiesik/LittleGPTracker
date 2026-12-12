@@ -109,6 +109,7 @@ class View : public Observable {
 
     void Redraw();
     bool UsesLargeText() const;
+    int GetTrackIndicatorColumn();
 
     // Override in subclasses
 

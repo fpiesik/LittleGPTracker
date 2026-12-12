@@ -156,6 +156,12 @@ void ImportSampleDialog::ProcessButtonMask(unsigned short mask, bool pressed) {
     if (!pressed)
         return;
     const Shortcuts &s = Shortcuts::Get();
+    if (s.Matches(Shortcuts::SampleBrowserParent, mask, pressed) ||
+        s.Matches(Shortcuts::SampleBrowserParentAlt, mask, pressed)) {
+        Path parent("..");
+        enterFolder(parent);
+        return;
+    }
     bool pageUp = s.Matches(Shortcuts::SampleBrowserPageUp, mask, pressed);
     bool pageDown = s.Matches(Shortcuts::SampleBrowserPageDown, mask, pressed);
     if (pageUp || pageDown) {
@@ -198,8 +204,7 @@ void ImportSampleDialog::ProcessButtonMask(unsigned short mask, bool pressed) {
         s.Matches(Shortcuts::SampleBrowserPreviewPrevious, mask, pressed);
     next = s.Matches(Shortcuts::SampleBrowserPreviewNext, mask, pressed);
     bool load = s.Matches(Shortcuts::SampleBrowserLoad, mask, pressed);
-    bool parent = s.Matches(Shortcuts::SampleBrowserParent, mask, pressed);
-    if (previous || next || load || parent ||
+    if (previous || next || load ||
         s.Matches(Shortcuts::SampleBrowserPreview, mask, pressed)) {
         if (previous)
             warpToNextSample(-1);
@@ -213,13 +218,8 @@ void ImportSampleDialog::ProcessButtonMask(unsigned short mask, bool pressed) {
                 import(*element);
             }
         }
-        if (parent) {
-            if (!isSampleLibRoot()) {
-                Path folder = currentPath_.GetParent();
-                setCurrentFolder(&folder);
-            }
-        } else if (element && element->IsDirectory() && selected_ != 2 &&
-                   !previous && !next) {
+        if (element && element->IsDirectory() && selected_ != 2 && !previous &&
+            !next) {
             enterFolder(*element);
         }
         return;
@@ -239,9 +239,9 @@ void ImportSampleDialog::ProcessButtonMask(unsigned short mask, bool pressed) {
 }
 
 bool ImportSampleDialog::isSampleLibRoot() {
-    // return sampleLib_.GetPath().find(currentPath_.GetPath()) !=
-    // std::string::npos; // Causes issues in Win, Miyoo
-    return currentPath_.GetPath() == sampleLib_.GetPath();
+    // GetParent omits the trailing slash allowed in SAMPLELIB.
+    return currentPath_.Descend("").GetCanonicalPath() ==
+           sampleLib_.Descend("").GetCanonicalPath();
 };
 
 Path *ImportSampleDialog::getImportElement() {

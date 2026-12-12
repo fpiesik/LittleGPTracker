@@ -17,6 +17,11 @@ public:
 	void ClearFocus() ;
 	int GetFocusIndex() ;
 	void SetSize(int size) ;
+
+  protected:
+    void processColumnNavigation(unsigned short direction, int split = 0);
+    void drawBar(int column, int row, int value, int maximum, bool pan = false);
+
 private:
 	T_SimpleList<UIField> fieldList_ ;
 	UIField *focus_ ;

@@ -858,6 +858,12 @@ int main(int argc, char **argv) {
     TestSampleBrowser browser(parent, library);
     browser.ProcessButtonMask(EPBM_DOWN, true);         // sub
     assert(browser.FolderChangeRequestsRedraw(EPBM_A)); // enter folder
+    browser.ProcessButtonMask(EPBM_DOWN, true);         // a.wav
+    browser.ProcessButtonMask(EPBM_R | EPBM_LEFT, false);
+    assert(browser.FolderChangeRequestsRedraw(EPBM_R | EPBM_LEFT));
+    assert(previewed.empty() && imported.empty());
+    // The folder we just left is selected again, as with [..].
+    assert(browser.FolderChangeRequestsRedraw(EPBM_A));
     browser.ProcessButtonMask(EPBM_START | EPBM_DOWN, true);
     assert(previewed == "a.wav");
     browser.ProcessButtonMask(EPBM_START | EPBM_DOWN, true);

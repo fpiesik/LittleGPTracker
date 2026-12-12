@@ -183,6 +183,7 @@ class Shortcuts {
         SampleBrowserPreviewNext,
         SampleBrowserLoad,
         SampleBrowserParent,
+        SampleBrowserParentAlt,
         SampleBrowserPrevious,
         SampleBrowserNext,
         SampleBrowserLeft,

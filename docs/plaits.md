@@ -21,7 +21,7 @@ objects are rebuilt with the main build's flags automatically. Other platform
 builds include Clouds but still need Plaits toolchain integration and validation.
 
 Open the instrument view for a sample slot (`00`–`7F`). The first field is
-`engine: Sampler`. Use A + Right/Up to select `Plaits`, or A + Left/Down to
+`ENGINE   Sampler`. Use A + Right/Up to select `Plaits`, or A + Left/Down to
 return to `Sampler`. The view immediately shows the selected engine's controls;
 the next tracker note uses that engine. MIDI slots retain their MIDI controls.
 The selector is available in the normal X64 build.
