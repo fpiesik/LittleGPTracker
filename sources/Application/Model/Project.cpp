@@ -1,4 +1,5 @@
 #include "Project.h"
+#include "Application/Instruments/CommandList.h"
 #include "Application/Instruments/SampleInstrument.h"
 #include "Application/Instruments/SamplePool.h"
 #include "Application/Model/Config.h"
@@ -233,32 +234,18 @@ void Project::Purge() {
 		}
     }
 
-    data=song_->phrase_->note_ ;
-    data2=song_->phrase_->instr_ ;
-
-	FourCC *cmd1=song_->phrase_->cmd1_ ;
-	ushort *param1=song_->phrase_->param1_ ;
-	FourCC *cmd2=song_->phrase_->cmd2_ ;
-	ushort *param2=song_->phrase_->param2_ ;    
-
-	for (int i=0;i<PHRASE_COUNT;i++) {
-		for (int j=0;j<16;j++) {
-			if (!song_->phrase_->IsUsed(i)) {
-				*data=0xFF ;
-				*data2=0xFF ;
-				*cmd1='----' ;
-				*param1=0 ;
-				*cmd2='----' ;
-				*param2=0 ;
-			}
-            data++ ;
-            data2++ ;
-			cmd1++ ;
-			param1++ ;
-			cmd2++ ;
-			param2++ ;
-        } ;	
-    }	
+    Phrase *ph = song_->phrase_;
+    for (int i = 0; i < PHRASE_COUNT; ++i) {
+        if (ph->IsUsed(i))
+            continue;
+        for (int step = i * 16; step < (i + 1) * 16; ++step) {
+            ph->note_[step] = ph->instr_[step] = 0xff;
+            for (int lane = 0; lane < Phrase::FX_COUNT; ++lane) {
+                ph->commands(lane)[step] = I_CMD_NONE;
+                ph->parameters(lane)[step] = 0;
+            }
+        }
+    }
 } ;
 
  

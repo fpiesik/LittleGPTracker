@@ -338,10 +338,25 @@ void AppWindow::Flush() {
         largeText ? View::largeTextRows_ - View::trackIndicatorRows_ :
 #endif
                   SCREEN_ROWS - View::trackIndicatorRows_;
-    for (int y = 0; y < 30; y++) {
+#ifndef _LGPT_NO_SCREEN_CACHE_
+    bool redrawnAbove[SCREEN_COLUMNS] = {};
+#endif
+    for (int y = 0; y < SCREEN_ROWS; y++) {
         for (int x = 0; x < SCREEN_COLUMNS; x++) {
 #ifndef _LGPT_NO_SCREEN_CACHE_
-            if ((*current != *previous) || (*currentProp != *previousProp)) {
+            // A top border occupies the last pixel row of the cell above.
+            // Restore that row when the border disappears, and repaint any
+            // remaining border after redrawing the cell above it.
+            const bool restoreBottom =
+                y + 1 < SCREEN_ROWS &&
+                (previousProp[SCREEN_COLUMNS] & PROP_EXTEND_BACKGROUND_TOP_1) &&
+                !(currentProp[SCREEN_COLUMNS] & PROP_EXTEND_BACKGROUND_TOP_1);
+            const bool redrawBorder =
+                redrawnAbove[x] && (*currentProp & PROP_EXTEND_BACKGROUND_TOP_1);
+            redrawnAbove[x] = *current != *previous ||
+                              *currentProp != *previousProp || restoreBottom ||
+                              redrawBorder;
+            if (redrawnAbove[x]) {
 #endif
                 props.invert_ = (*currentProp & PROP_INVERT) != 0;
                 props.indicatorEdge_ = (GUITextProperties::IndicatorEdge)(

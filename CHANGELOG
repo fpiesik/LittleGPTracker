@@ -1,4 +1,16 @@
 Unreleased
+    Align titles and row numbers one cell from the left in Song, Chain,
+    Phrase, Table and Groove.
+    Add FX3 to Phrase. Process all three commands from left to right and
+    use each delay command’s own parameter, including in FX2.
+    Show three-character FX labels in Phrase, Table and the command selector.
+    Keep four-digit parameters and existing project command IDs.
+    Add a one-pixel top margin to the cursor and selection backgrounds in
+    Song, Chain, Phrase and Table.
+    Rename the left and right shoulder mapping paths to /event/y and
+    /event/x respectively. Update custom mapping files to use the new paths.
+    Use CURSORCOLOR for the cursor and HICOLOR2 for selections in Song,
+    Chain, Phrase and Table, including all Phrase columns and beat rows.
     Group Phrase commands under Seq FX and Inst FX in the command selector
     and apply the highlighted command when confirmed with A.
     Paste the clipboard with SELECT+A in Song, Chain, Phrase and Table, with

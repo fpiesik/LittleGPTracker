@@ -62,7 +62,8 @@ LittleGPTracker uses 6 colours to do all the drawing. If you want, you can redef
 -   `FOREGROUND`: color of the foreground
 -   `BORDER`: color of the border in the start screen / dialogs
 -   `HICOLOR1`: row count in song screen
--   `HICOLOR2`: cursor color
+-   `HICOLOR2`: selection background in Song, Chain, Phrase and Table
+-   `CURSORCOLOR`: cursor background in Song, Chain, Phrase and Table, and live queue indicator color
 -   `PLAYCOLOR`: play indicator color
 -   `MUTECOLOR`: mute indicator color
 -   `SONGVIEW_FE`: color of the chain "FE" in song screen

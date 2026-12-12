@@ -139,8 +139,8 @@ LittleGPTracker uses 6 colours to do all the drawing. If you want, you can redef
 - `FOREGROUND`: Color of the foreground
 - `BORDER`: Color of the border in the start screen / dialogs
 - `HICOLOR1`: Row count in song screen
-- `HICOLOR2`: Highlight color 2 as well as warning level ('orange') in VU meter
-- `CURSORCOLOR`: Cursor color
+- `HICOLOR2`: Selection background in Song, Chain, Phrase and Table, and warning level ('orange') in VU meter
+- `CURSORCOLOR`: Cursor background in Song, Chain, Phrase and Table, and live queue indicator color
 - `PLAYCOLOR`: Play indicator color
 - `MUTECOLOR`: Mute indicator color
 - `SONGVIEW_FE`: Color of the chain "FE" in song screen
@@ -428,10 +428,10 @@ So now, we create a `mapping.xml` file to be located at the same level as the lg
     <MAP src="but:0:3" dst="/event/b" />
     <MAP src="but:0:1" dst="/event/a" />
     <MAP src="but:0:2" dst="/event/b" />
-    <MAP src="but:0:5" dst="/event/rshoulder" />
-    <MAP src="but:0:7" dst="/event/rshoulder" />
-    <MAP src="but:0:4" dst="/event/lshoulder" />
-    <MAP src="but:0:6" dst="/event/lshoulder" />
+    <MAP src="but:0:5" dst="/event/x" />
+    <MAP src="but:0:7" dst="/event/x" />
+    <MAP src="but:0:4" dst="/event/y" />
+    <MAP src="but:0:6" dst="/event/y" />
     <MAP src="but:0:8" dst="/event/start" />
     <MAP src="but:0:9" dst="/tempo/tap" />
 </MAPPINGS>
@@ -450,10 +450,10 @@ Attached /event/a to but:0:0
 Attached /event/b to but:0:3
 Attached /event/a to but:0:1
 Attached /event/b to but:0:2
-Attached /event/rshoulder to but:0:5
-Attached /event/rshoulder to but:0:7
-Attached /event/lshoulder to but:0:4
-Attached /event/lshoulder to but:0:6
+Attached /event/x to but:0:5
+Attached /event/x to but:0:7
+Attached /event/y to but:0:4
+Attached /event/y to but:0:6
 ```
 
 And you're all set !

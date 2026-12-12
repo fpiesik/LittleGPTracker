@@ -10,16 +10,16 @@
         <MAP src="but:0:9" dst="/event/right" />
         <MAP src="but:0:1" dst="/event/a" />
         <MAP src="but:0:2" dst="/event/b" />
-        <MAP src="but:0:5" dst="/event/rshoulder" />
-        <MAP src="but:0:4" dst="/event/lshoulder" />
+        <MAP src="but:0:5" dst="/event/x" />
+        <MAP src="but:0:4" dst="/event/y" />
         <MAP src="but:0:11" dst="/event/start" />
 <!-- Map select to rshoulder (LSDJ/M8 style
-        <MAP src="but:0:10" dst="/event/rshoulder" />
+        <MAP src="but:0:10" dst="/event/x" />
 -->
 <!--
 Macro 1 "Square" button
         Queue Phrases (Current row Phrases cue play)
-        <MAP src="but:0:3" dst="/event/lshoulder" />
+        <MAP src="but:0:3" dst="/event/y" />
         <MAP src="but:0:3" dst="/event/start" />
 -->
 <!--
@@ -27,6 +27,6 @@ Macro 2 "Select" button
         Solo phrase (hold to solo, release to unsolo)
         Warning: will do weirdness if combined with other buttons! Use with caution ;)
         <MAP src="but:0:10" dst="/event/a" />
-        <MAP src="but:0:10" dst="/event/rshoulder" />
+        <MAP src="but:0:10" dst="/event/x" />
 -->
 </MAPPINGS>

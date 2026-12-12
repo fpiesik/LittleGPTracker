@@ -149,29 +149,13 @@ void ChainView::clonePosition() {
     memcpy(viewData_->song_->phrase_->velocity_ + 16 * next,
            viewData_->song_->phrase_->velocity_ + 16 * current, 16);
 
-    uint *isrc = viewData_->song_->phrase_->cmd1_ + 16 * current;
-    uint *idst = viewData_->song_->phrase_->cmd1_ + 16 * next;
-    for (int i = 0; i < 16; i++) {
-        *idst++ = *isrc++;
-    };
-
-    ushort *ssrc = viewData_->song_->phrase_->param1_ + 16 * current;
-    ushort *sdst = viewData_->song_->phrase_->param1_ + 16 * next;
-    for (int i = 0; i < 16; i++) {
-        *sdst++ = *ssrc++;
-    };
-
-    isrc = viewData_->song_->phrase_->cmd2_ + 16 * current;
-    idst = viewData_->song_->phrase_->cmd2_ + 16 * next;
-    for (int i = 0; i < 16; i++) {
-        *idst++ = *isrc++;
-    };
-
-    ssrc = viewData_->song_->phrase_->param2_ + 16 * current;
-    sdst = viewData_->song_->phrase_->param2_ + 16 * next;
-    for (int i = 0; i < 16; i++) {
-        *sdst++ = *ssrc++;
-    };
+    Phrase *ph = viewData_->song_->phrase_;
+    for (int lane = 0; lane < Phrase::FX_COUNT; ++lane) {
+        memcpy(ph->commands(lane) + 16 * next, ph->commands(lane) + 16 * current,
+               16 * sizeof(FourCC));
+        memcpy(ph->parameters(lane) + 16 * next,
+               ph->parameters(lane) + 16 * current, 16 * sizeof(ushort));
+    }
 
     setPhrase((unsigned char)next);
     isDirty_ = true;
@@ -409,7 +393,6 @@ void ChainView::ProcessButtonMask(unsigned short mask, bool pressed) {
             return;
         }
         viewMode_ = VM_SELECTION;
-        isDirty_ = true;
         mask = 0;
     }
 
@@ -452,6 +435,7 @@ void ChainView::ProcessButtonMask(unsigned short mask, bool pressed) {
 
         if (clipboard_.active_ == false) {
             clipboard_.active_ = true;
+            isDirty_ = true;
             clipboard_.col_ = viewData_->chainCol_;
             clipboard_.row_ = viewData_->chainRow_;
             saveCol_ = viewData_->chainCol_;
@@ -690,9 +674,11 @@ void ChainView::setTextProps(GUITextProperties &props, int row, int col,
         if (restore) {
             SetColor(CD_NORMAL);
             props.invert_ = false;
+            props.extendBackgroundTop1_ = false;
         } else {
-            SetColor(CD_HILITE2);
+            SetColor(clipboard_.active_ ? CD_HILITE2 : CD_CURSOR);
             props.invert_ = true;
+            props.extendBackgroundTop1_ = true;
         }
     }
 };
@@ -703,7 +689,7 @@ void ChainView::DrawView() {
     View::EnableNotification();
 
     GUITextProperties props;
-    GUIPoint pos = GetTitlePosition();
+    GUIPoint pos = GetGridTitlePosition();
 
     // Draw title
 
@@ -714,7 +700,7 @@ void ChainView::DrawView() {
 
     // Compute song grid location
 
-    GUIPoint anchor = GetAnchor();
+    GUIPoint anchor = GetGridAnchor();
 
     // Display row numbers
 
@@ -791,7 +777,7 @@ void ChainView::OnPlayerUpdate(PlayerEventType eventType, unsigned int tick) {
 
     drawNotes();
 
-    GUIPoint anchor = GetAnchor();
+    GUIPoint anchor = GetGridAnchor();
     GUIPoint pos = anchor;
     pos._x -= 1;
 

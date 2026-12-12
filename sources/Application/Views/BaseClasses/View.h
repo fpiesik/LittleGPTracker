@@ -159,6 +159,13 @@ class View : public Observable {
     GUIPoint GetAnchor();
     GUIPoint GetTitlePosition();
 
+    // Leave one blank cell before the row number and playback marker.
+    enum { gridMargin = 1, gridDataX = gridMargin + 3 };
+    GUIPoint GetGridAnchor() { return GUIPoint(gridDataX, GetAnchor()._y); }
+    GUIPoint GetGridTitlePosition() {
+        return GUIPoint(gridMargin, GetTitlePosition()._y);
+    }
+
     int GetTrackIndicatorRow() const;
     void drawMap(bool withTrackIndicators = false);
     void drawNotes();

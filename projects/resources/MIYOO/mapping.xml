@@ -24,8 +24,8 @@ miyoo mini button codes:
   <MAP src="key:0:space" dst="/event/a" />
   <MAP src="key:0:left ctrl" dst="/event/b" />
   <MAP src="key:0:return" dst="/event/start" />
-  <MAP src="key:0:e" dst="/event/lshoulder" />
-  <MAP src="key:0:t" dst="/event/rshoulder" />
+  <MAP src="key:0:e" dst="/event/y" />
+  <MAP src="key:0:t" dst="/event/x" />
 
   <!-- macro binds -->
   <!--
@@ -35,19 +35,19 @@ miyoo mini button codes:
 
   <!-- macro 1: cue stop selected phrase -->
   <!--
-  <MAP src="key:0:right ctrl" dst="/event/rshoulder" />
+  <MAP src="key:0:right ctrl" dst="/event/x" />
   <MAP src="key:0:right ctrl" dst="/event/start" />
   -->
 
   <!-- macro 2: cue current row -->
   <!--
-  <MAP src="key:0:left alt" dst="/event/lshoulder" />
+  <MAP src="key:0:left alt" dst="/event/y" />
   <MAP src="key:0:left alt" dst="/event/start" />
   -->
 
   <!-- macro 3: solo phrase (hold) -->
   <!--
   <MAP src="key:0:tab" dst="/event/a" />
-  <MAP src="key:0:tab" dst="/event/rshoulder" />
+  <MAP src="key:0:tab" dst="/event/x" />
   -->
 </MAPPINGS>

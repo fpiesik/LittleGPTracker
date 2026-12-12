@@ -266,8 +266,9 @@ bool RecordDialog::saveTake() {
         song->chain_->transpose_[c] = 0;
         song->phrase_->note_[p] = song->phrase_->instr_[p] = 0xff;
         song->phrase_->cmd1_[p] = song->phrase_->cmd2_[p] =
-            MAKE_FOURCC('-', '-', '-', '-');
+            song->phrase_->cmd3_[p] = MAKE_FOURCC('-', '-', '-', '-');
         song->phrase_->param1_[p] = song->phrase_->param2_[p] = 0;
+        song->phrase_->param3_[p] = 0;
     }
     song->phrase_->note_[phrase * 16] = 60;
     song->phrase_->instr_[phrase * 16] = instrument;

@@ -29,6 +29,8 @@ class PhraseView : public View {
     void stopAudition();
     void updateCursorValue(ViewUpdateDirection offset, int xOffset = 0,
                            int yOffset = 0);
+    enum { firstFxX = gridDataX + 11, fxWidth = 9 };
+    static int parameterX(int lane);
     bool isCommandColumn() const;
     FourCC *getCurrentCommandPointer();
     void updateSelectionValue(ViewUpdateDirection direction);
@@ -80,10 +82,8 @@ class PhraseView : public View {
         uchar note_[16];
         uchar velocity_[16];
         uchar instr_[16];
-        uint cmd1_[16];
-        ushort param1_[16];
-        uint cmd2_[16];
-        ushort param2_[16];
+        FourCC commands_[Phrase::FX_COUNT][16];
+        ushort parameters_[Phrase::FX_COUNT][16];
     } clipboard_;
 
     int saveCol_;

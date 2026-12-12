@@ -1,7 +1,6 @@
 #include "CommandSelectorModal.h"
 #include "Application/Controllers/Shortcuts.h"
 #include "Application/Utils/HelpLegend.h"
-#include "Application/Utils/char.h"
 
 static bool IsSequencerCommand(FourCC command) {
     switch (command) {
@@ -166,7 +165,6 @@ void CommandSelectorModal::DrawView() {
     }
 
     // Draw grid
-    char cellStr[6];
     for (int r = 0; r < rows; r++) {
         for (int c = 0; c < GRID_COLUMNS; c++) {
             FourCC cmd = cellAtGridPos(r, c);
@@ -175,13 +173,10 @@ void CommandSelectorModal::DrawView() {
             }
             bool isSelected = (r == selectedRow_ && c == selectedCol_);
 
-            fourCC2char(cmd, cellStr);
-            cellStr[4] = 0;
-
             props.invert_ = isSelected;
             SetColor(isSelected ? CD_HILITE2 : CD_NORMAL);
-            DrawString(c * CommandSelectorCommon::kCellPitch, r, cellStr,
-                       props);
+            DrawString(c * CommandSelectorCommon::kCellPitch, r,
+                       CommandSelectorCommon::commandLabel(cmd), props);
         }
     }
 

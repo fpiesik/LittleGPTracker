@@ -569,6 +569,34 @@ int main(int argc, char **argv) {
             }
     ViewData data(new Project);
     TestWindow window;
+    {
+        data.currentPhrase_ = data.songX_ = data.chainRow_ = 0;
+        PhraseView view(window, &data);
+        Phrase &phrase = *data.song_->phrase_;
+        phrase.cmd1_[0] = I_CMD_VOLM;
+        phrase.param1_[0] = 0x1234;
+        for (int i = 0; i < 3; ++i)
+            view.ProcessButtonMask(EPBM_RIGHT, true);
+        view.ProcessButtonMask(EPBM_A | EPBM_B, true);
+        for (int i = 0; i < 4; ++i)
+            view.ProcessButtonMask(EPBM_RIGHT, true);
+        view.ProcessButtonMask(EPBM_SELECT | EPBM_A, true);
+        assert(phrase.cmd3_[0] == I_CMD_VOLM && phrase.param3_[0] == 0x1234);
+        view.ProcessButtonMask(EPBM_UP, true);
+        view.ProcessButtonMask(EPBM_RIGHT, true);
+        view.ProcessButtonMask(EPBM_A | EPBM_UP, true);
+        assert(phrase.param3_[0] == 0x1235);
+
+        TiXmlElement saved("SONG");
+        data.song_->SaveContent(&saved);
+        phrase.param3_[0] = 0;
+        data.song_->RestoreContent(&saved);
+        assert(phrase.cmd3_[0] == I_CMD_VOLM && phrase.param3_[0] == 0x1235);
+        saved.RemoveChild(saved.FirstChildElement("COMMAND3"));
+        saved.RemoveChild(saved.FirstChildElement("PARAM3"));
+        data.song_->RestoreContent(&saved);
+        assert(phrase.cmd3_[0] == I_CMD_NONE && phrase.param3_[0] == 0);
+    }
     CheckSelectionMoves(window, data);
     Table &table = TableHolder::GetInstance()->GetTable(0);
     table.Reset();

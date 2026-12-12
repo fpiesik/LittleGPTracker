@@ -21,7 +21,16 @@ public:
 	ushort *param1_ ;
 	FourCC *cmd2_ ;
 	ushort *param2_ ;
-	
+    FourCC *cmd3_;
+    ushort *param3_;
+
+    enum { FX_COUNT = 3 };
+    FourCC *commands(int lane) {
+        return lane == 0 ? cmd1_ : lane == 1 ? cmd2_ : cmd3_;
+    }
+    ushort *parameters(int lane) {
+        return lane == 0 ? param1_ : lane == 1 ? param2_ : param3_;
+    }
 private:
 	bool isUsed_[PHRASE_COUNT] ;
 

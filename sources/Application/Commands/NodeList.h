@@ -9,8 +9,8 @@
 #define URL_EVENT_DOWN "/event/down"
 #define URL_EVENT_LEFT "/event/left"
 #define URL_EVENT_RIGHT "/event/right"
-#define URL_EVENT_LSHOULDER "/event/lshoulder"
-#define URL_EVENT_RSHOULDER "/event/rshoulder"
+#define URL_EVENT_LSHOULDER "/event/y"
+#define URL_EVENT_RSHOULDER "/event/x"
 #define URL_EVENT_SELECT "/event/select"
 #define TRIG_EVENT_SELECT MAKE_FOURCC('E', 'V', 'S', 'L')
 #define URL_EVENT_START "/event/start"

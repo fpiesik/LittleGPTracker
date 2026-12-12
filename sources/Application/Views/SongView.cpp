@@ -242,6 +242,8 @@ void SongView::deepClonePosition() {
                 ph->param1_[dst] = ph->param1_[src];
                 ph->cmd2_[dst] = ph->cmd2_[src];
                 ph->param2_[dst] = ph->param2_[src];
+                ph->cmd3_[dst] = ph->cmd3_[src];
+                ph->param3_[dst] = ph->param3_[src];
             }
         }
         steps[i] = copies[phrase];
@@ -758,7 +760,6 @@ void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
             return;
         }
         viewMode_ = VM_SELECTION;
-        isDirty_ = true;
         mask = 0;
     }
 
@@ -832,6 +833,7 @@ void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
     if (viewMode_ == VM_SELECTION) {
         if (clipboard_.active_ == false) {
             clipboard_.active_ = true;
+            isDirty_ = true;
             clipboard_.x_ = viewData_->songX_;
             clipboard_.y_ = viewData_->songY_;
             clipboard_.offset_ = viewData_->songOffset_;
@@ -1006,7 +1008,7 @@ void SongView::processPlayback(unsigned int transport) {
 void SongView::DrawVuBars() {
     Player *player = Player::GetInstance();
 
-    GUIPoint anchor = GetAnchor();
+    GUIPoint anchor = GetGridAnchor();
     GUIPoint vuPos = anchor;
     vuPos._x += SONG_CHANNEL_COUNT * 3 + 1;
     vuPos._y += View::songRowCount_ - 1;
@@ -1088,7 +1090,7 @@ void SongView::DrawView() {
     View::EnableNotification();
 
     GUITextProperties props;
-    GUIPoint pos = GetTitlePosition();
+    GUIPoint pos = GetGridTitlePosition();
 
     // Prepare selection related information
 
@@ -1122,7 +1124,7 @@ void SongView::DrawView() {
 
     // Compute song grid location
 
-    GUIPoint anchor = GetAnchor();
+    GUIPoint anchor = GetGridAnchor();
 
     // Display row numbers
 
@@ -1191,8 +1193,9 @@ void SongView::DrawView() {
             }
 
             if (invert) {
-                SetColor(CD_HILITE2);
+                SetColor(clipboard_.active_ ? CD_HILITE2 : CD_CURSOR);
                 props.invert_ = true;
+                props.extendBackgroundTop1_ = true;
             }
 
             if (d == 0xFF) {
@@ -1207,6 +1210,7 @@ void SongView::DrawView() {
             if (invert) {
                 SetColor(CD_NORMAL);
                 props.invert_ = false;
+                props.extendBackgroundTop1_ = false;
             }
 
             // Next step
@@ -1244,7 +1248,7 @@ void SongView::OnPlayerUpdate(PlayerEventType eventType, unsigned int tick) {
 
     Player *player = Player::GetInstance();
 
-    GUIPoint anchor = GetAnchor();
+    GUIPoint anchor = GetGridAnchor();
     GUIPoint pos = anchor;
     pos._x -= 1;
 

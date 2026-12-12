@@ -22,6 +22,10 @@ Phrase::Phrase() {
 	memset(cmd2_,'-',size*sizeof(FourCC)) ;
 	param2_=(unsigned short *)SYS_MALLOC(size*sizeof(short)) ;
 	memset(param2_,0x00,size*sizeof(short)) ;
+    cmd3_ = (FourCC *)SYS_MALLOC(size * sizeof(FourCC));
+    memset(cmd3_, '-', size * sizeof(FourCC));
+    param3_ = (ushort *)SYS_MALLOC(size * sizeof(ushort));
+    memset(param3_, 0, size * sizeof(ushort));
 
 	for (int i=0;i<PHRASE_COUNT;i++) {
 		isUsed_[i]=false ;
@@ -32,10 +36,10 @@ Phrase::~Phrase() {
 	if (note_) SYS_FREE(note_) ;
     SYS_FREE(velocity_);
     if (instr_) SYS_FREE(instr_) ;
-    /* CMDS_HERE
-	if (cmd_) SYS_FREE(cmd_) ;
-	if (cmdData_) SYS_FREE(cmdData_) ;
-	*/
+    for (int lane = 0; lane < FX_COUNT; ++lane) {
+        SYS_FREE(commands(lane));
+        SYS_FREE(parameters(lane));
+    }
 } ;
 
 unsigned short Phrase::GetNext() {

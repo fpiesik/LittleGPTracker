@@ -11,8 +11,8 @@
     maps the button "q" to left shoulder
     maps the button "w" to right shoulder
 -->
-        <MAP src="key:0:q" dst="/event/lshoulder" />
-        <MAP src="key:0:w" dst="/event/rshoulder" />
+        <MAP src="key:0:q" dst="/event/y" />
+        <MAP src="key:0:w" dst="/event/x" />
 
         <!-- commented-out due to double-mapping causing issues
         <MAP src="key:0:up" dst="/event/up" />
@@ -30,8 +30,8 @@
     maps the button "8" to left shoulder
     maps the button "6" to right shoulder
 -->
-        <MAP src="but:0:8" dst="/event/rshoulder" />
-        <MAP src="but:0:6" dst="/event/lshoulder" />
+        <MAP src="but:0:8" dst="/event/x" />
+        <MAP src="but:0:6" dst="/event/y" />
 
 	<MAP src="but:0:0" dst="/event/up" />
 	<MAP src="but:0:2" dst="/event/down" />
@@ -45,13 +45,13 @@
 <!--
 Macro 1
         Stop Phrase (Selected phrase cue stop)
-        <MAP src="but:0:3" dst="/event/rshoulder" />
+        <MAP src="but:0:3" dst="/event/x" />
         <MAP src="but:0:3" dst="/event/start" />
 -->
 <!--
 Macro 2
         Queue Phrases (Current row Phrases cue play)
-        <MAP src="but:0:2" dst="/event/lshoulder" />
+        <MAP src="but:0:2" dst="/event/y" />
         <MAP src="but:0:2" dst="/event/start" />
 -->
 <!--
@@ -59,6 +59,6 @@ Macro 3
         Solo phrase (hold to solo, release to unsolo)
         Warning: will do weirdness if combined with other buttons! Use with caution ;)
         <MAP src="but:0:5" dst="/event/a" />
-        <MAP src="but:0:5" dst="/event/rshoulder" />
+        <MAP src="but:0:5" dst="/event/x" />
 -->
 </MAPPINGS>

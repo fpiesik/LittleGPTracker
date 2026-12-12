@@ -1,4 +1,5 @@
 #include "PhraseView.h"
+#include "Application/AppWindow.h"
 #include "Application/Controllers/Shortcuts.h"
 #include "Application/Instruments/CommandList.h"
 #include "Application/Model/Scale.h"
@@ -13,6 +14,12 @@
 #include <algorithm>
 #include <stdlib.h>
 #include <string.h>
+
+// On a 40-column screen FX3 and its parameter share the last seven cells.
+int PhraseView::parameterX(int lane) {
+    const int x = firstFxX + fxWidth * lane + 4;
+    return x + 4 > AppWindow::SCREEN_COLUMNS ? x - 1 : x;
+}
 
 short PhraseView::offsets_[3][4] = {-1, 1,   12, -12, -1, 1,
                                     16, -16, -1, 1,   16, -16};
@@ -55,8 +62,8 @@ void PhraseView::updateCursor(int dx, int dy) {
 
     col_ += dx;
     row_ += dy;
-    if (col_ > 6)
-        col_ = 6;
+    if (col_ > 8)
+        col_ = 8;
     if (col_ < 0)
         col_ = 0;
     if (row_ > 15) {
@@ -94,24 +101,14 @@ void PhraseView::updateCursor(int dx, int dy) {
             row_ = 0;
         }
     }
-    GUIPoint anchor = GetAnchor();
-    GUIPoint p(anchor);
-    switch (col_) {
-    case 4:
-        p._x += 16;
+    if (col_ >= 4 && col_ % 2 == 0) {
+        const int lane = (col_ - 4) / 2;
+        GUIPoint p = GetGridAnchor();
+        p._x = parameterX(lane);
         p._y += row_;
         cmdEditField_->SetPosition(p);
-        cmdEdit_.SetInt(
-            *(phrase_->param1_ + (16 * viewData_->currentPhrase_ + row_)));
-        break;
-    case 6:
-        p._x += 26;
-        p._y += row_;
-        cmdEditField_->SetPosition(p);
-        cmdEdit_.SetInt(
-            *(phrase_->param2_ + (16 * viewData_->currentPhrase_ + row_)));
-        break;
-    };
+        cmdEdit_.SetInt(phrase_->parameters(lane)[16 * viewData_->currentPhrase_ + row_]);
+    }
     viewData_->phraseCurPos_ = row_;
     isDirty_ = true;
 }
@@ -122,12 +119,14 @@ void PhraseView::stopAudition() {
         player->Stop();
 }
 
-bool PhraseView::isCommandColumn() const { return col_ == 3 || col_ == 5; }
+bool PhraseView::isCommandColumn() const {
+    return col_ == 3 || col_ == 5 || col_ == 7;
+}
 
 FourCC *PhraseView::getCurrentCommandPointer() {
-    return CommandSelectorCommon::getCommandPointerByCol(
-        col_, 3, phrase_->cmd1_ + (16 * viewData_->currentPhrase_ + row_), 5,
-        phrase_->cmd2_ + (16 * viewData_->currentPhrase_ + row_));
+    if (!isCommandColumn())
+        return 0;
+    return phrase_->commands((col_ - 3) / 2) + 16 * viewData_->currentPhrase_ + row_;
 }
 
 void PhraseView::enterCommandSelector() {
@@ -180,7 +179,10 @@ void PhraseView::updateCursorValue(ViewUpdateDirection direction, int xOffset,
         wrap = true;
         break;
     case 3:
-        cc = phrase_->cmd1_ + (16 * viewData_->currentPhrase_ + row_ + yOffset);
+    case 5:
+    case 7:
+        cc = phrase_->commands((col_ + xOffset - 3) / 2) +
+             16 * viewData_->currentPhrase_ + row_ + yOffset;
         switch (direction) {
         case VUD_RIGHT:
             *cc = CommandList::GetNext(*cc);
@@ -198,43 +200,8 @@ void PhraseView::updateCursorValue(ViewUpdateDirection direction, int xOffset,
         lastCmd_ = *cc;
         break;
     case 4:
-        switch (direction) {
-        case VUD_RIGHT:
-            cmdEditField_->ProcessArrow(EPBM_RIGHT);
-            break;
-        case VUD_UP:
-            cmdEditField_->ProcessArrow(EPBM_UP);
-            break;
-        case VUD_LEFT:
-            cmdEditField_->ProcessArrow(EPBM_LEFT);
-            break;
-        case VUD_DOWN:
-            cmdEditField_->ProcessArrow(EPBM_DOWN);
-            break;
-        }
-        *(phrase_->param1_ + (16 * viewData_->currentPhrase_ + row_ +
-                              yOffset)) = cmdEdit_.GetInt();
-        lastParam_ = cmdEdit_.GetInt();
-        break;
-    case 5:
-        cc = phrase_->cmd2_ + (16 * viewData_->currentPhrase_ + row_ + yOffset);
-        switch (direction) {
-        case VUD_RIGHT:
-            *cc = CommandList::GetNext(*cc);
-            break;
-        case VUD_UP:
-            *cc = CommandList::GetNextAlpha(*cc);
-            break;
-        case VUD_LEFT:
-            *cc = CommandList::GetPrev(*cc);
-            break;
-        case VUD_DOWN:
-            *cc = CommandList::GetPrevAlpha(*cc);
-            break;
-        }
-        lastCmd_ = *cc;
-        break;
     case 6:
+    case 8:
         switch (direction) {
         case VUD_RIGHT:
             cmdEditField_->ProcessArrow(EPBM_RIGHT);
@@ -249,8 +216,8 @@ void PhraseView::updateCursorValue(ViewUpdateDirection direction, int xOffset,
             cmdEditField_->ProcessArrow(EPBM_DOWN);
             break;
         }
-        *(phrase_->param2_ + (16 * viewData_->currentPhrase_ + row_ +
-                              yOffset)) = cmdEdit_.GetInt();
+        phrase_->parameters((col_ + xOffset - 4) / 2)
+            [16 * viewData_->currentPhrase_ + row_ + yOffset] = cmdEdit_.GetInt();
         lastParam_ = cmdEdit_.GetInt();
         break;
     }
@@ -292,8 +259,7 @@ void PhraseView::updateCursorValue(ViewUpdateDirection direction, int xOffset,
     }
     Player *player = Player::GetInstance();
     // Phrase FX params are currently not applied to preview
-    if (col_ == 0 || col_ == 1 || col_ == 2 || col_ == 3 || col_ == 4 ||
-        col_ == 5 || col_ == 6) {
+    if (col_ >= 0 && col_ <= 8) {
         if (player->IsRunning()) {
             if ((viewData_->playMode_ == PM_AUDITION)) {
                 player->Stop();
@@ -344,43 +310,15 @@ void PhraseView::pasteLast() {
         }
         break;
     case 3:
-        i = phrase_->cmd1_ + (16 * viewData_->currentPhrase_ + row_);
-        if (*i == I_CMD_NONE) {
-            *i = lastCmd_;
-            isDirty_ = true;
-        } else {
-            lastCmd_ = *i;
-        }
-        break;
-
-    case 4:
-        /*			s=phrase_->param1_+(16*viewData_->currentPhrase_+row_) ;
-                    if (*s==0) {
-                        *s=lastParam_ ;
-                        cmdEdit_.SetInt(lastParam_) ;
-                        isDirty_=true ;
-                    }
-        �*/
-        break;
-
     case 5:
-        i = phrase_->cmd2_ + (16 * viewData_->currentPhrase_ + row_);
+    case 7:
+        i = getCurrentCommandPointer();
         if (*i == I_CMD_NONE) {
             *i = lastCmd_;
             isDirty_ = true;
         } else {
             lastCmd_ = *i;
         }
-        break;
-
-    case 6:
-        /*			s=phrase_->param2_+(16*viewData_->currentPhrase_+row_) ;
-                    if (*s==0) {
-                        *s=lastParam_ ;
-                        isDirty_=true ;
-                        cmdEdit_.SetInt(lastParam_) ;
-                    }
-        */
         break;
     }
 }
@@ -395,7 +333,7 @@ void PhraseView::cutPosition() {
 
     if (col_ == 0)
         col_ = 2;
-    else if (col_ == 3 || col_ == 5)
+    else if (isCommandColumn())
         col_ += 1; // This way, A+B on note cuts
                    // the instruments too and parameters get cut with commands
     cutSelection();
@@ -409,16 +347,9 @@ void PhraseView::warpInChain(int offset) {
         unsigned char *p = viewData_->GetCurrentChainPointer();
         if (*p != 0xFF) {
             viewData_->currentPhrase_ = *p;
-            switch (col_) {
-            case 4:
-                cmdEdit_.SetInt(*(phrase_->param1_ +
-                                  (16 * viewData_->currentPhrase_ + row_)));
-                break;
-            case 6:
-                cmdEdit_.SetInt(*(phrase_->param2_ +
-                                  (16 * viewData_->currentPhrase_ + row_)));
-                break;
-            };
+            if (col_ >= 4 && col_ % 2 == 0)
+                cmdEdit_.SetInt(phrase_->parameters((col_ - 4) / 2)
+                                    [16 * viewData_->currentPhrase_ + row_]);
         } else { // rollback
             viewData_->chainRow_ = currentRow;
         }
@@ -511,18 +442,6 @@ void PhraseView::fillClipboardData() {
     uchar *src2 =
         viewData_->song_->phrase_->instr_ + 16 * viewData_->currentPhrase_;
     uchar *dst2 = clipboard_.instr_;
-    uint *src3 =
-        viewData_->song_->phrase_->cmd1_ + 16 * viewData_->currentPhrase_;
-    uint *dst3 = clipboard_.cmd1_;
-    ushort *src4 =
-        viewData_->song_->phrase_->param1_ + 16 * viewData_->currentPhrase_;
-    ushort *dst4 = clipboard_.param1_;
-    uint *src5 =
-        viewData_->song_->phrase_->cmd2_ + 16 * viewData_->currentPhrase_;
-    uint *dst5 = clipboard_.cmd2_;
-    ushort *src6 =
-        viewData_->song_->phrase_->param2_ + 16 * viewData_->currentPhrase_;
-    ushort *dst6 = clipboard_.param2_;
 
     for (int i = 0; i < clipboard_.height_; i++) {
         dst1[i] = src1[clipboard_.row_ + i];
@@ -530,10 +449,11 @@ void PhraseView::fillClipboardData() {
             phrase_->velocity_[16 * viewData_->currentPhrase_ +
                                clipboard_.row_ + i];
         dst2[i] = src2[clipboard_.row_ + i];
-        dst3[i] = src3[clipboard_.row_ + i];
-        dst4[i] = src4[clipboard_.row_ + i];
-        dst5[i] = src5[clipboard_.row_ + i];
-        dst6[i] = src6[clipboard_.row_ + i];
+        const int step = 16 * viewData_->currentPhrase_ + clipboard_.row_ + i;
+        for (int lane = 0; lane < Phrase::FX_COUNT; ++lane) {
+            clipboard_.commands_[lane][i] = phrase_->commands(lane)[step];
+            clipboard_.parameters_[lane][i] = phrase_->parameters(lane)[step];
+        }
     };
     updateCursor(0, 0);
 };
@@ -560,12 +480,12 @@ void PhraseView::updateSelectionValue(ViewUpdateDirection direction) {
 
 void PhraseView::extendSelection(bool cancelWhenFull) {
     GUIRect rect = getSelectionRect();
-    if (rect.Left() > 0 || rect.Right() < 6) {
+    if (rect.Left() > 0 || rect.Right() < 8) {
         if (col_ < clipboard_.col_) {
             col_ = 0;
-            clipboard_.col_ = 6;
+            clipboard_.col_ = 8;
         } else {
-            col_ = 6;
+            col_ = 8;
             clipboard_.col_ = 0;
         }
         isDirty_ = true;
@@ -597,9 +517,8 @@ void PhraseView::interpolateSelection() {
     }
 
     GUIRect rect = getSelectionRect();
-    // Only interpolate if we're in note (0) or param (3, 5) columns
     int col = rect.Left();
-    if (col != rect.Right() || (col != 0 && col != 1 && col != 4 && col != 6)) {
+    if (col != rect.Right() || (col > 1 && (col < 4 || col % 2))) {
         return;
     }
 
@@ -632,10 +551,8 @@ void PhraseView::interpolateSelection() {
             noteData[row] = (uchar)value;
         }
     } else {
-        // Parameter columns (3 or 5)
-        ushort *paramData =
-            (col == 4) ? phrase_->param1_ + (16 * viewData_->currentPhrase_)
-                       : phrase_->param2_ + (16 * viewData_->currentPhrase_);
+        ushort *paramData = phrase_->parameters((col - 4) / 2) +
+                            16 * viewData_->currentPhrase_;
 
         ushort startParam = paramData[startRow];
         ushort endParam = paramData[endRow];
@@ -693,14 +610,6 @@ void PhraseView::cutSelection() {
         viewData_->song_->phrase_->note_ + 16 * viewData_->currentPhrase_;
     uchar *dst2 =
         viewData_->song_->phrase_->instr_ + 16 * viewData_->currentPhrase_;
-    uint *dst3 =
-        viewData_->song_->phrase_->cmd1_ + 16 * viewData_->currentPhrase_;
-    ushort *dst4 =
-        viewData_->song_->phrase_->param1_ + 16 * viewData_->currentPhrase_;
-    uint *dst5 =
-        viewData_->song_->phrase_->cmd2_ + 16 * viewData_->currentPhrase_;
-    ushort *dst6 =
-        viewData_->song_->phrase_->param2_ + 16 * viewData_->currentPhrase_;
 
     for (int i = 0; i < clipboard_.width_; i++) {
         for (int j = 0; j < clipboard_.height_; j++) {
@@ -715,18 +624,15 @@ void PhraseView::cutSelection() {
             case 2:
                 dst2[j + clipboard_.row_] = 0xFF;
                 break;
-            case 3:
-                dst3[j + clipboard_.row_] = I_CMD_NONE;
+            default: {
+                const int col = i + clipboard_.col_;
+                const int step = 16 * viewData_->currentPhrase_ + clipboard_.row_ + j;
+                if (col % 2)
+                    phrase_->commands((col - 3) / 2)[step] = I_CMD_NONE;
+                else
+                    phrase_->parameters((col - 4) / 2)[step] = 0;
                 break;
-            case 4:
-                dst4[j + clipboard_.row_] = 0x0000;
-                break;
-            case 5:
-                dst5[j + clipboard_.row_] = I_CMD_NONE;
-                break;
-            case 6:
-                dst6[j + clipboard_.row_] = 0x0000;
-                break;
+            }
             }
         }
     }
@@ -761,26 +667,6 @@ void PhraseView::pasteClipboard() {
     uchar *dst2 =
         viewData_->song_->phrase_->instr_ + 16 * viewData_->currentPhrase_;
     uchar *src2 = clipboard_.instr_;
-    uint *dst3 =
-        viewData_->song_->phrase_->cmd1_ + 16 * viewData_->currentPhrase_;
-    uint *src3 = clipboard_.cmd1_;
-    ushort *dst4 =
-        viewData_->song_->phrase_->param1_ + 16 * viewData_->currentPhrase_;
-    ushort *src4 = clipboard_.param1_;
-    uint *dst5 =
-        viewData_->song_->phrase_->cmd2_ + 16 * viewData_->currentPhrase_;
-    uint *src5 = clipboard_.cmd2_;
-    ushort *dst6 =
-        viewData_->song_->phrase_->param2_ + 16 * viewData_->currentPhrase_;
-    ushort *src6 = clipboard_.param2_;
-
-    uint *noCmd = (uint *)-1;
-    ushort *noPrm = (ushort *)-1;
-    uint *srcCmd[6] = {noCmd, noCmd, noCmd, src3, noCmd, src5};
-    ushort *srcPrm[7] = {noPrm, noPrm, noPrm, noPrm, src4, noPrm, src6};
-    uint *dstCmd[6] = {noCmd, noCmd, noCmd, dst3, noCmd, dst5};
-    ushort *dstPrm[7] = {noPrm, noPrm, noPrm, noPrm, dst4, noPrm, dst6};
-
     bool wasUpdated = false;
 
     for (int i = 0; i < clipboard_.width_; i++) {
@@ -799,23 +685,21 @@ void PhraseView::pasteClipboard() {
                 dst2[(j + row_) % 16] = src2[j];
                 wasUpdated = true;
                 break;
-            case 3:
-            case 5:
-                if ((col_ + i) == 3 ||
-                    (col_ + i) == 5) { // Don't allow commands in notes, etc
-                    dstCmd[col_ + i][(row_ + j) % 16] =
-                        srcCmd[clipboard_.col_ + i][j];
-                    wasUpdated = true;
-                }
+            default: {
+                const int src = clipboard_.col_ + i;
+                const int dst = col_ + i;
+                if (dst < 3 || dst > 8 || src % 2 != dst % 2)
+                    break;
+                const int step = 16 * viewData_->currentPhrase_ + (row_ + j) % 16;
+                if (src % 2)
+                    phrase_->commands((dst - 3) / 2)[step] =
+                        clipboard_.commands_[(src - 3) / 2][j];
+                else
+                    phrase_->parameters((dst - 4) / 2)[step] =
+                        clipboard_.parameters_[(src - 4) / 2][j];
+                wasUpdated = true;
                 break;
-            case 4:
-            case 6:
-                if ((col_ + i) == 4 || (col_ + i) == 6) {
-                    dstPrm[col_ + i][(row_ + j) % 16] =
-                        srcPrm[clipboard_.col_ + i][j];
-                    wasUpdated = true;
-                }
-                break;
+            }
             }
         }
     }
@@ -876,7 +760,6 @@ void PhraseView::ProcessButtonMask(unsigned short mask, bool pressed) {
             return;
         }
         viewMode_ = VM_SELECTION;
-        isDirty_ = true;
         mask = 0;
     }
 
@@ -895,10 +778,11 @@ void PhraseView::ProcessButtonMask(unsigned short mask, bool pressed) {
         const bool instrument = col_ < 3;
         int step = 16 * viewData_->currentPhrase_ + row_;
         ushort *tableParam = 0;
-        if (col_ == 4 && phrase_->cmd1_[step] == I_CMD_TABL)
-            tableParam = &phrase_->param1_[step];
-        else if (col_ == 6 && phrase_->cmd2_[step] == I_CMD_TABL)
-            tableParam = &phrase_->param2_[step];
+        if (col_ >= 4 && col_ % 2 == 0) {
+            const int lane = (col_ - 4) / 2;
+            if (phrase_->commands(lane)[step] == I_CMD_TABL)
+                tableParam = &phrase_->parameters(lane)[step];
+        }
 
         Shortcuts::Action action = Shortcuts::Count;
         if (instrument)
@@ -951,6 +835,7 @@ void PhraseView::ProcessButtonMask(unsigned short mask, bool pressed) {
     if (viewMode_ == VM_SELECTION) {
         if (!clipboard_.active_) {
             clipboard_.active_ = true;
+            isDirty_ = true;
             clipboard_.col_ = col_;
             clipboard_.row_ = row_;
             saveCol_ = col_;
@@ -1022,6 +907,8 @@ void PhraseView::processViewSwitches(unsigned short mask, bool selection) {
             viewData_->currentTable_ = phrase_->param1_[step] & 0x7f;
         else if (phrase_->cmd2_[step] == I_CMD_TABL)
             viewData_->currentTable_ = phrase_->param2_[step] & 0x7f;
+        else if (phrase_->cmd3_[step] == I_CMD_TABL)
+            viewData_->currentTable_ = phrase_->param3_[step] & 0x7f;
         switchView(VT_TABLE);
     }
     if (keys.Matches(Shortcuts::PhraseGroove, mask, true))
@@ -1116,7 +1003,7 @@ void PhraseView::processNormalButtonMask(unsigned short mask) {
         pasteClipboard();
     if (keys.Matches(Shortcuts::PhraseInsert, mask, true)) {
         pasteLast();
-        if ((col_ == 2) || (col_ == 4) || (col_ == 6))
+        if (col_ >= 2 && col_ % 2 == 0)
             viewMode_ = VM_NEW;
     }
     processPlayback(mask, false);
@@ -1151,9 +1038,11 @@ void PhraseView::processSelectionButtonMask(unsigned short mask) {
             SelectionColumn(phrase_->param1_ + start, ushort(0)),
             SelectionColumn(phrase_->cmd2_ + start, FourCC(I_CMD_NONE)),
             SelectionColumn(phrase_->param2_ + start, ushort(0)),
+            SelectionColumn(phrase_->cmd3_ + start, FourCC(I_CMD_NONE)),
+            SelectionColumn(phrase_->param3_ + start, ushort(0)),
         };
         delta._x *= 2;
-        if (MoveSelection(getSelectionRect(), columns, 7, 16, delta,
+        if (MoveSelection(getSelectionRect(), columns, 9, 16, delta,
                           delta._x ? 3 : 0)) {
             clipboard_.col_ += delta._x;
             clipboard_.row_ += delta._y;
@@ -1200,9 +1089,11 @@ void PhraseView::setTextProps(GUITextProperties &props, int row, int col,
         if (restore) {
             SetColor(CD_NORMAL);
             props.invert_ = false;
+            props.extendBackgroundTop1_ = false;
         } else {
-            SetColor(CD_HILITE2);
+            SetColor(clipboard_.active_ ? CD_HILITE2 : CD_CURSOR);
             props.invert_ = true;
+            props.extendBackgroundTop1_ = true;
         }
     }
 };
@@ -1213,7 +1104,7 @@ void PhraseView::DrawView() {
     View::EnableNotification();
 
     GUITextProperties props;
-    GUIPoint pos = GetTitlePosition();
+    GUIPoint pos = GetGridTitlePosition();
 
     // Draw title
 
@@ -1225,7 +1116,7 @@ void PhraseView::DrawView() {
 
     // Compute song grid location
 
-    GUIPoint anchor = GetAnchor();
+    GUIPoint anchor = GetGridAnchor();
 
     // Display row numbers
 
@@ -1246,10 +1137,9 @@ void PhraseView::DrawView() {
     DrawString(pos._x, pos._y, "Nt", props);
     DrawString(pos._x + 5, pos._y, "Vl", props);
     DrawString(pos._x + 8, pos._y, "I", props);
-    DrawString(pos._x + 11, pos._y, "Cmd1", props);
-    DrawString(pos._x + 16, pos._y, "", props);
-    DrawString(pos._x + 21, pos._y, "Cmd2", props);
-    DrawString(pos._x + 26, pos._y, "", props);
+    DrawString(firstFxX, pos._y, "FX1", props);
+    DrawString(firstFxX + fxWidth, pos._y, "FX2", props);
+    DrawString(firstFxX + 2 * fxWidth, pos._y, "FX3", props);
 
     SetColor(CD_NORMAL);
 
@@ -1262,9 +1152,9 @@ void PhraseView::DrawView() {
     buffer[4] = 0;
     for (int j = 0; j < 16; j++) {
         unsigned char d = *data++;
-        setTextProps(props, 0, j, false);
         (0 == j || 4 == j || 8 == j || 12 == j) ? SetColor(CD_MAJORBEAT)
                                                 : SetColor(CD_NORMAL);
+        setTextProps(props, 0, j, false);
         if (d == 0xFF) {
             DrawString(pos._x, pos._y, "----", props);
         } else {
@@ -1279,8 +1169,8 @@ void PhraseView::DrawView() {
     pos = anchor;
     pos._x += 5;
     for (int j = 0; j < 16; ++j) {
-        setTextProps(props, 1, j, false);
         SetColor(CD_NORMAL);
+        setTextProps(props, 1, j, false);
         int index = 16 * viewData_->currentPhrase_ + j;
         if (phrase_->note_[index] == 0xFF) {
             DrawString(pos._x, pos._y++, "--", props);
@@ -1300,11 +1190,9 @@ void PhraseView::DrawView() {
 
     for (int j = 0; j < 16; j++) {
         unsigned char d = *data++;
+        SetColor(d != 0xFF && j % 4 == 0 ? CD_MAJORBEAT : CD_NORMAL);
         setTextProps(props, 2, j, false);
-        (0 == j || 4 == j || 8 == j || 12 == j) ? SetColor(CD_MAJORBEAT)
-                                                : SetColor(CD_NORMAL);
         if (d == 0xFF) {
-            SetColor(CD_NORMAL);
             DrawString(pos._x, pos._y, "--", props);
         } else {
             hex2char(d, buffer);
@@ -1314,7 +1202,7 @@ void PhraseView::DrawView() {
                 sprintf(buffer, "I%2.2x: ", d);
                 std::string instrLine = buffer;
                 setTextProps(props, 2, j, true);
-                GUIPoint location = GetTitlePosition();
+                GUIPoint location = GetGridTitlePosition();
                 location._x += 12;
                 InstrumentBank *bank = viewData_->project_->GetInstrumentBank();
                 I_Instrument *instr = bank->GetInstrument(d);
@@ -1326,98 +1214,26 @@ void PhraseView::DrawView() {
         pos._y++;
     }
 
-    // Draw command 1
+    const int start = 16 * viewData_->currentPhrase_;
+    for (int lane = 0; lane < Phrase::FX_COUNT; ++lane) {
+        const int col = 3 + lane * 2;
+        const int x = firstFxX + lane * fxWidth;
+        for (int j = 0; j < 16; ++j) {
+            const FourCC command = phrase_->commands(lane)[start + j];
+            SetColor(j % 4 == 0 ? CD_MAJORBEAT : CD_NORMAL);
+            setTextProps(props, col, j, false);
+            DrawString(x, anchor._y + j, CommandSelectorCommon::commandLabel(command),
+                       props);
+            setTextProps(props, col, j, true);
+            if (j == row_ && col_ == col)
+                printHelpLegend(command, props);
 
-    pos = anchor;
-    pos._x += 11;
-
-    FourCC *f = phrase_->cmd1_ + (16 * viewData_->currentPhrase_);
-
-    buffer[4] = 0;
-
-    for (int j = 0; j < 16; j++) {
-        FourCC command = *f++;
-        fourCC2char(command, buffer);
-        setTextProps(props, 3, j, false);
-        (0 == j || 4 == j || 8 == j || 12 == j) ? SetColor(CD_MAJORBEAT)
-                                                : SetColor(CD_NORMAL);
-        DrawString(pos._x, pos._y, buffer, props);
-        setTextProps(props, 3, j, true);
-        pos._y++;
-        if (j == row_ && col_ == 3) {
-            printHelpLegend(command, props);
+            SetColor(j % 4 == 0 ? CD_MAJORBEAT : CD_NORMAL);
+            setTextProps(props, col + 1, j, false);
+            hexshort2char(phrase_->parameters(lane)[start + j], buffer);
+            DrawString(parameterX(lane), anchor._y + j, buffer, props);
+            setTextProps(props, col + 1, j, true);
         }
-    }
-
-    // Draw commands params 1
-
-    pos = anchor;
-    pos._x += 16;
-
-    ushort *param = phrase_->param1_ + (16 * viewData_->currentPhrase_);
-    buffer[5] = 0;
-
-    for (int j = 0; j < 16; j++) {
-        ushort p = *param++;
-        setTextProps(props, 4, j, false);
-        /*		if (p==0xFFFF) {
-                    DrawString(pos._x,pos._y,"----",props) ;
-                } else {
-        */ (0 == j || 4 == j || 8 == j || 12 == j) ? SetColor(CD_MAJORBEAT)
-                                                   : SetColor(CD_NORMAL);
-        hexshort2char(p, buffer);
-        DrawString(pos._x, pos._y, buffer, props);
-        /*		}
-         */
-        setTextProps(props, 4, j, true);
-        pos._y++;
-    }
-
-    // Draw commands 2
-
-    pos = anchor;
-    pos._x += 21;
-
-    f = phrase_->cmd2_ + (16 * viewData_->currentPhrase_);
-
-    buffer[4] = 0;
-
-    for (int j = 0; j < 16; j++) {
-        FourCC command = *f++;
-        fourCC2char(command, buffer);
-        (0 == j || 4 == j || 8 == j || 12 == j) ? SetColor(CD_MAJORBEAT)
-                                                : SetColor(CD_NORMAL);
-        setTextProps(props, 5, j, false);
-        DrawString(pos._x, pos._y, buffer, props);
-        setTextProps(props, 5, j, true);
-        pos._y++;
-        if (j == row_ && col_ == 5) {
-            printHelpLegend(command, props);
-        }
-    }
-
-    // Draw commands params
-
-    pos = anchor;
-    pos._x += 26;
-
-    param = phrase_->param2_ + (16 * viewData_->currentPhrase_);
-    buffer[5] = 0;
-
-    for (int j = 0; j < 16; j++) {
-        ushort p = *param++;
-        setTextProps(props, 6, j, false);
-        /*		if (p==0xFFFF) {
-                    DrawString(pos._x,pos._y,"----",props) ;
-                } else {
-        */ (0 == j || 4 == j || 8 == j || 12 == j) ? SetColor(CD_MAJORBEAT)
-                                                   : SetColor(CD_NORMAL);
-        hexshort2char(p, buffer);
-        DrawString(pos._x, pos._y, buffer, props);
-        /*		}
-         */
-        setTextProps(props, 6, j, true);
-        pos._y++;
     }
 
     drawMap(true);
@@ -1428,7 +1244,7 @@ void PhraseView::DrawView() {
         OnPlayerUpdate(PET_UPDATE);
     };
 
-    if ((viewMode_ != VM_SELECTION) && ((col_ == 4) || (col_ == 6))) {
+    if (viewMode_ != VM_SELECTION && col_ >= 4 && col_ % 2 == 0) {
         cmdEditField_->SetFocus();
         cmdEditField_->Draw(w_);
     };
@@ -1439,7 +1255,7 @@ void PhraseView::OnPlayerUpdate(PlayerEventType eventType, unsigned int tick) {
     GUITextProperties props;
     drawNotes();
 
-    GUIPoint anchor = GetAnchor();
+    GUIPoint anchor = GetGridAnchor();
     GUIPoint pos = anchor;
     pos._x -= 1;
 
@@ -1519,7 +1335,7 @@ void PhraseView::OnPlayerUpdate(PlayerEventType eventType, unsigned int tick) {
 void PhraseView::printHelpLegend(FourCC command, GUITextProperties props) {
     SetColor(CD_NORMAL);
     std::string *cmdStr = getHelpLegend(command);
-    DrawString(GetAnchor()._x, 0, cmdStr[0].c_str(), props);
-    DrawString(GetAnchor()._x, 1, cmdStr[1].c_str(), props);
-    DrawString(GetAnchor()._x, 2, cmdStr[2].c_str(), props);
+    DrawString(gridMargin + 10, 0, cmdStr[0].c_str(), props);
+    DrawString(gridMargin + 10, 1, cmdStr[1].c_str(), props);
+    DrawString(gridMargin + 10, 2, cmdStr[2].c_str(), props);
 }

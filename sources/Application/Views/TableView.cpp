@@ -343,23 +343,23 @@ void TableView::updateCursor(int dx, int dy) {
     Table &table =
         TableHolder::GetInstance()->GetTable(viewData_->currentTable_);
 
-    GUIPoint anchor = GetAnchor();
+    GUIPoint anchor = GetGridAnchor();
     GUIPoint p(anchor);
     switch (col_) {
     case 1:
-        p._x += 5;
+        p._x += 4;
         p._y += row_;
         cmdEditField_->SetPosition(p);
         cmdEdit_.SetInt(*(table.param1_ + row_));
         break;
     case 3:
-        p._x += 15;
+        p._x += 13;
         p._y += row_;
         cmdEditField_->SetPosition(p);
         cmdEdit_.SetInt(*(table.param2_ + row_));
         break;
     case 5:
-        p._x += 25;
+        p._x += 22;
         p._y += row_;
         cmdEditField_->SetPosition(p);
         cmdEdit_.SetInt(*(table.param3_ + row_));
@@ -629,7 +629,6 @@ void TableView::ProcessButtonMask(unsigned short mask, bool pressed) {
             return;
         }
         viewMode_ = VM_SELECTION;
-        isDirty_ = true;
         mask = 0;
     }
 
@@ -639,6 +638,7 @@ void TableView::ProcessButtonMask(unsigned short mask, bool pressed) {
     if (viewMode_ == VM_SELECTION) {
         if (!clipboard_.active_) {
             clipboard_.active_ = true;
+            isDirty_ = true;
             clipboard_.col_ = col_;
             clipboard_.row_ = row_;
             saveCol_ = col_;
@@ -827,9 +827,11 @@ void TableView::setTextProps(GUITextProperties &props, int row, int col,
         if (restore) {
             SetColor(CD_NORMAL);
             props.invert_ = false;
+            props.extendBackgroundTop1_ = false;
         } else {
-            SetColor(CD_HILITE2);
+            SetColor(clipboard_.active_ ? CD_HILITE2 : CD_CURSOR);
             props.invert_ = true;
+            props.extendBackgroundTop1_ = true;
         }
     }
 }
@@ -839,7 +841,7 @@ void TableView::DrawView() {
     Clear();
 
     GUITextProperties props;
-    GUIPoint pos = GetTitlePosition();
+    GUIPoint pos = GetGridTitlePosition();
 
     Table &table =
         TableHolder::GetInstance()->GetTable(viewData_->currentTable_);
@@ -853,18 +855,15 @@ void TableView::DrawView() {
 
     // Compute song grid location
 
-    GUIPoint anchor = GetAnchor();
+    GUIPoint anchor = GetGridAnchor();
 
     // Draw column titles
     pos = anchor;
     pos._y -= 1;
     SetColor(CD_COL_TITLE);
-    DrawString(pos._x, pos._y, "Cmd1", props);
-    DrawString(pos._x + 5, pos._y, "", props);
-    DrawString(pos._x + 10, pos._y, "Cmd2", props);
-    DrawString(pos._x + 15, pos._y, "", props);
-    DrawString(pos._x + 20, pos._y, "Cmd3", props);
-    DrawString(pos._x + 25, pos._y, "", props);
+    DrawString(pos._x, pos._y, "FX1", props);
+    DrawString(pos._x + 9, pos._y, "FX2", props);
+    DrawString(pos._x + 18, pos._y, "FX3", props);
 
     // Display row numbers
     char buffer[6];
@@ -885,13 +884,11 @@ void TableView::DrawView() {
 
     FourCC *f = table.cmd1_;
 
-    buffer[4] = 0;
-
     for (int j = 0; j < 16; j++) {
         FourCC command = *f++;
-        fourCC2char(command, buffer);
         setTextProps(props, 0, j, false);
-        DrawString(pos._x, pos._y, buffer, props);
+        DrawString(pos._x, pos._y, CommandSelectorCommon::commandLabel(command),
+                   props);
         setTextProps(props, 0, j, true);
         pos._y++;
         if (j == row_ && col_ == 0) {
@@ -902,7 +899,7 @@ void TableView::DrawView() {
     // Draw commands params 1
 
     pos = anchor;
-    pos._x += 5;
+    pos._x += 4;
 
     ushort *param = table.param1_;
     buffer[5] = 0;
@@ -919,17 +916,15 @@ void TableView::DrawView() {
     // Draw commands 2
 
     pos = anchor;
-    pos._x += 10;
+    pos._x += 9;
 
     f = table.cmd2_;
 
-    buffer[4] = 0;
-
     for (int j = 0; j < 16; j++) {
         FourCC command = *f++;
-        fourCC2char(command, buffer);
         setTextProps(props, 2, j, false);
-        DrawString(pos._x, pos._y, buffer, props);
+        DrawString(pos._x, pos._y, CommandSelectorCommon::commandLabel(command),
+                   props);
         setTextProps(props, 2, j, true);
         pos._y++;
         if (j == row_ && col_ == 2) {
@@ -940,7 +935,7 @@ void TableView::DrawView() {
     // Draw commands params
 
     pos = anchor;
-    pos._x += 15;
+    pos._x += 13;
 
     param = table.param2_;
     buffer[5] = 0;
@@ -957,17 +952,15 @@ void TableView::DrawView() {
     // Draw command 3
 
     pos = anchor;
-    pos._x += 20;
+    pos._x += 18;
 
     f = table.cmd3_;
 
-    buffer[4] = 0;
-
     for (int j = 0; j < 16; j++) {
         FourCC command = *f++;
-        fourCC2char(command, buffer);
         setTextProps(props, 4, j, false);
-        DrawString(pos._x, pos._y, buffer, props);
+        DrawString(pos._x, pos._y, CommandSelectorCommon::commandLabel(command),
+                   props);
         setTextProps(props, 4, j, true);
         pos._y++;
         if (j == row_ && col_ == 5) {
@@ -978,7 +971,7 @@ void TableView::DrawView() {
     // Draw commands params 3
 
     pos = anchor;
-    pos._x += 25;
+    pos._x += 22;
 
     param = table.param3_;
     buffer[5] = 0;
@@ -1011,7 +1004,7 @@ void TableView::DrawView() {
 void TableView::OnPlayerUpdate(PlayerEventType eventType, unsigned int tick) {
 
     GUITextProperties props;
-    GUIPoint anchor = GetAnchor();
+    GUIPoint anchor = GetGridAnchor();
     GUIPoint pos;
 
     pos._x = anchor._x - 1;
@@ -1021,14 +1014,14 @@ void TableView::OnPlayerUpdate(PlayerEventType eventType, unsigned int tick) {
         DrawString(pos._x, pos._y, " ", props);
     }
 
-    pos._x += 10;
+    pos._x += 9;
     pos._y = anchor._y + lastPosition_[1];
     if (!commandSelectorModalActive_ ||
         !CommandSelectorCommon::popupContainsPoint(anchor, pos._x, pos._y)) {
         DrawString(pos._x, pos._y, " ", props);
     }
 
-    pos._x += 10;
+    pos._x += 9;
     pos._y = anchor._y + lastPosition_[2];
     if (!commandSelectorModalActive_ ||
         !CommandSelectorCommon::popupContainsPoint(anchor, pos._x, pos._y)) {
@@ -1058,7 +1051,7 @@ void TableView::OnPlayerUpdate(PlayerEventType eventType, unsigned int tick) {
             DrawString(pos._x, pos._y, ">", props);
         }
 
-        pos._x += 10;
+        pos._x += 9;
         pos._y = anchor._y + lastPosition_[1];
         if (!commandSelectorModalActive_ ||
             !CommandSelectorCommon::popupContainsPoint(anchor, pos._x,
@@ -1066,7 +1059,7 @@ void TableView::OnPlayerUpdate(PlayerEventType eventType, unsigned int tick) {
             DrawString(pos._x, pos._y, ">", props);
         }
 
-        pos._x += 10;
+        pos._x += 9;
         pos._y = anchor._y + lastPosition_[2];
         if (!commandSelectorModalActive_ ||
             !CommandSelectorCommon::popupContainsPoint(anchor, pos._x,
@@ -1079,7 +1072,7 @@ void TableView::OnPlayerUpdate(PlayerEventType eventType, unsigned int tick) {
 
 void TableView::printHelpLegend(FourCC command, GUITextProperties props) {
     std::string *cmdStr = getHelpLegend(command);
-    DrawString(GetAnchor()._x, 0, cmdStr[0].c_str(), props);
-    DrawString(GetAnchor()._x, 1, cmdStr[1].c_str(), props);
-    DrawString(GetAnchor()._x, 2, cmdStr[2].c_str(), props);
+    DrawString(gridMargin + 10, 0, cmdStr[0].c_str(), props);
+    DrawString(gridMargin + 10, 1, cmdStr[1].c_str(), props);
+    DrawString(gridMargin + 10, 2, cmdStr[2].c_str(), props);
 }

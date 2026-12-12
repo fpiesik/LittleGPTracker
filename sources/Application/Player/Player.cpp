@@ -664,40 +664,16 @@ void Player::ProcessCommands() {
             if (phrase!=0xFF) {
                 if (gs->TriggerChannel(
                         i)) { // If groove says it is time to play
-                    int pos=viewData_->phrasePlayPos_[i];
-                    FourCC cc =
-                        viewData_->song_->phrase_->cmd1_[phrase * 16 + pos];
-                    ushort param =
-                        viewData_->song_->phrase_->param1_[phrase * 16 + pos];
-
-                    // if there's any command to trigger, first pass it on the
-                    // player then pass it on to the instrument
-
-                    if (cc != I_CMD_NONE) {
-                        if (!ProcessChannelCommand(i, cc, param)) {
-                            I_Instrument *instrument = mixer_->GetInstrument(i);
-                            if (instrument) {
-                                instrument->ProcessCommand(i, cc, param);
-                            }
-                        }
-                    }
-
-                    // Now process second command row
-
-                    cc = viewData_->song_->phrase_->cmd2_[phrase * 16 + pos];
-                    param =
-                        viewData_->song_->phrase_->param2_[phrase * 16 + pos];
-
-                    // if there's any command to trigger, first pass it on the
-                    // player then pass it on to the instrument
-
-                    if (cc != I_CMD_NONE) {
-                        if (!ProcessChannelCommand(i,cc,param)) {
-                            I_Instrument *instrument = mixer_->GetInstrument(i);
-                            if (instrument) {
-                                instrument->ProcessCommand(i, cc, param);
-                            }
-                        }
+                    Phrase *ph = viewData_->song_->phrase_;
+                    const int step = phrase * 16 + viewData_->phrasePlayPos_[i];
+                    for (int lane = 0; lane < Phrase::FX_COUNT; ++lane) {
+                        FourCC cc = ph->commands(lane)[step];
+                        ushort param = ph->parameters(lane)[step];
+                        if (cc == I_CMD_NONE || ProcessChannelCommand(i, cc, param))
+                            continue;
+                        I_Instrument *instrument = mixer_->GetInstrument(i);
+                        if (instrument)
+                            instrument->ProcessCommand(i, cc, param);
                     }
                 }
             }
@@ -890,18 +866,11 @@ void Player::updatePhrasePos(int pos, int channel) {
 
     uchar phrase = viewData_->currentPlayPhrase_[channel];
 
-    // Check both param colum 1 & 2
-
-    FourCC cc = viewData_->song_->phrase_->cmd1_[phrase * 16 + pos];
-    if (cc == I_CMD_DLAY) {
-        ushort param=viewData_->song_->phrase_->param1_[phrase*16+pos];
-        timeToStart_[channel] = (param & 0x0F) + 1;
-    }
-
-    cc = viewData_->song_->phrase_->cmd2_[phrase * 16 + pos];
-    if (cc == I_CMD_DLAY) {
-        ushort param=viewData_->song_->phrase_->param1_[phrase*16+pos];
-        timeToStart_[channel] = (param & 0x0F) + 1;
+    Phrase *ph = viewData_->song_->phrase_;
+    const int step = phrase * 16 + pos;
+    for (int lane = 0; lane < Phrase::FX_COUNT; ++lane) {
+        if (ph->commands(lane)[step] == I_CMD_DLAY)
+            timeToStart_[channel] = (ph->parameters(lane)[step] & 0x0f) + 1;
     }
 }
 
@@ -1008,15 +977,11 @@ int Player::getChannelHop(int channel, int pos) {
     int phrase = viewData_->currentPlayPhrase_[channel];
 
     Phrase *song_phrase = viewData_->song_->phrase_;
-    FourCC cc[] = {song_phrase->cmd1_[phrase * 16 + pos],
-		 song_phrase->cmd2_[phrase * 16 + pos]};
-    int param[] = {song_phrase->param1_[phrase * 16 + pos],
-		   song_phrase->param2_[phrase * 16 + pos]};
-
+    const int step = phrase * 16 + pos;
     // First hop takes precedence.
-    for(int i = 0; i < 2; i++)
-      if (cc[i] == I_CMD_HOP) {
-	int arg = param[i] & 0xFF;
+    for (int i = 0; i < Phrase::FX_COUNT; ++i)
+      if (song_phrase->commands(i)[step] == I_CMD_HOP) {
+        int arg = song_phrase->parameters(i)[step] & 0xff;
 	if (arg != 0xFF)
 	  return arg & 0xF;
 	else

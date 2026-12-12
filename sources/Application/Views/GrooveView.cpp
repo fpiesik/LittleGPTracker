@@ -115,7 +115,7 @@ void GrooveView::DrawView() {
     Clear();
 
     GUITextProperties props;
-    GUIPoint pos=GetTitlePosition() ;
+    GUIPoint pos=GetGridTitlePosition() ;
 
 // Draw title
 
@@ -128,7 +128,7 @@ void GrooveView::DrawView() {
 
 // Compute song grid location
 
-	GUIPoint anchor=GetAnchor() ;
+	GUIPoint anchor=GetGridAnchor() ;
 
     // Draw column titles
     pos = anchor;
@@ -176,7 +176,7 @@ void GrooveView::DrawView() {
 void GrooveView::OnPlayerUpdate(PlayerEventType ,unsigned int tick) {
 
 	GUITextProperties props ;
-	GUIPoint anchor=GetAnchor() ;
+	GUIPoint anchor=GetGridAnchor() ;
 	GUIPoint pos ;
 
 	pos._x=anchor._x-1 ;

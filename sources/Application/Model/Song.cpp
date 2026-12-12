@@ -23,12 +23,20 @@ Song::~Song() {
 	delete phrase_ ;
 } ;
 
-void Song::SaveContent(TiXmlNode *node) {
-	for (int i=0; i<PHRASE_COUNT*16; i++)
-	{
-		phrase_->param1_[i] = Swap16(phrase_->param1_[i]);
-		phrase_->param2_[i] = Swap16(phrase_->param2_[i]);
+#ifdef __ppc__
+static void swapPhraseParameters(Phrase *phrase) {
+    for (int lane = 0; lane < Phrase::FX_COUNT; ++lane) {
+        ushort *params = phrase->parameters(lane);
+        for (int i = 0; i < PHRASE_COUNT * 16; ++i)
+            params[i] = Swap16(params[i]);
     }
+}
+#endif
+
+void Song::SaveContent(TiXmlNode *node) {
+#ifdef __ppc__
+    swapPhraseParameters(phrase_);
+#endif
     // Keep a valid eight-track projection for older versions.
     unsigned char legacy[SONG_ROW_COUNT * 8];
     for (int row = 0; row < SONG_ROW_COUNT; ++row)
@@ -46,10 +54,17 @@ void Song::SaveContent(TiXmlNode *node) {
 	saveHexBuffer(node,"PARAM1",phrase_->param1_,PHRASE_COUNT*16) ;
 	saveHexBuffer(node,"COMMAND2",phrase_->cmd2_,PHRASE_COUNT*16) ;
 	saveHexBuffer(node,"PARAM2",phrase_->param2_,PHRASE_COUNT*16) ;
-
+    saveHexBuffer(node, "COMMAND3", phrase_->cmd3_, PHRASE_COUNT * 16);
+    saveHexBuffer(node, "PARAM3", phrase_->param3_, PHRASE_COUNT * 16);
+#ifdef __ppc__
+    swapPhraseParameters(phrase_);
+#endif
 } ;
 
 void Song::RestoreContent(TiXmlElement *element) {
+    const int steps = PHRASE_COUNT * 16;
+    memset(phrase_->cmd3_, '-', steps * sizeof(FourCC));
+    memset(phrase_->param3_, 0, steps * sizeof(ushort));
     memset(phrase_->velocity_, 127, PHRASE_COUNT * 16);
     TiXmlElement *vel = element->FirstChildElement("VELOCITY");
     if (vel) {
@@ -102,18 +117,17 @@ void Song::RestoreContent(TiXmlElement *element) {
 		if (!strcmp("PARAM2",value)) {
 			restoreHexBuffer(current,(uchar *)phrase_->param2_) ;
 		} ;
-		
-		
-		for (int i=0; i<PHRASE_COUNT*16; i++)
-		{
-			phrase_->param1_[i] = Swap16(phrase_->param1_[i]);
-			phrase_->param2_[i] = Swap16(phrase_->param2_[i]);
-		}
-		
+        if (!strcmp("COMMAND3", value))
+            restoreHexBuffer(current, (uchar *)phrase_->cmd3_, steps * sizeof(FourCC));
+        if (!strcmp("PARAM3", value))
+            restoreHexBuffer(current, (uchar *)phrase_->param3_, steps * sizeof(ushort));
 		current=current->NextSiblingElement() ;
 	} ;
 	
-	Status::Set("Restoring allocation") ;
+#ifdef __ppc__
+    swapPhraseParameters(phrase_);
+#endif
+    Status::Set("Restoring allocation") ;
 
 	// Restore chain & phrase allocation table
 
@@ -139,34 +153,16 @@ void Song::RestoreContent(TiXmlElement *element) {
         } ;
     }
 
-    data=phrase_->note_ ;
-
-	FourCC *table1=phrase_->cmd1_ ;
-	FourCC *table2=phrase_->cmd2_ ;
-
-	ushort *param1=phrase_->param1_ ;
-	ushort *param2=phrase_->param2_ ;
-
-	TableHolder *th=TableHolder::GetInstance() ;
-
-	for (int i=0;i<PHRASE_COUNT;i++) {
-        for (int j=0;j<16;j++) {
-            if (*data!=0xFF) {
-                phrase_->SetUsed(i) ;
+    TableHolder *tables = TableHolder::GetInstance();
+    for (int step = 0; step < steps; ++step) {
+        if (phrase_->note_[step] != 0xff)
+            phrase_->SetUsed(step / 16);
+        for (int lane = 0; lane < Phrase::FX_COUNT; ++lane) {
+            if (phrase_->commands(lane)[step] == I_CMD_TABL) {
+                ushort &param = phrase_->parameters(lane)[step];
+                param &= 0x7f;
+                tables->SetUsed(param);
             }
-			if (*table1==I_CMD_TABL) {
-				*param1&=0x7F ;
-				th->SetUsed((*param1)) ;
-			} ;
-			if (*table2==I_CMD_TABL) {
-				*param2&=0x7F ;
-				th->SetUsed((*param2)) ;
-			} ;
-			table1++ ;
-			table2++ ;
-			param1++ ;
-			param2++ ;
-            data++ ;
-    	} ;
+        }
     }
 };
