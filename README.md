@@ -1,61 +1,126 @@
-# Little Piggy Tracker
+# Little Piggy Tracker — my personal fork
 
-![Piggy](https://avatars.githubusercontent.com/u/180156201?s=400&u=ebb53bdea61a025edce0c3782ac75b532dd65dd7&v=4)
+I’m building the tracker I want to use.
 
-**Little Piggy Tracker** (f.k.a _'LittleGPTracker'_) is a music tracker optimised to run on portable game consoles. It is currently running on Windows, MacOS (intel/arm) & Linux, PSP, Miyoo Mini, and a collection of other retro gaming handhelds.
+That’s why I forked [Little Piggy Tracker](https://github.com/djdiskmachine/LittleGPTracker).
+The familiar Song → Chain → Phrase structure is still here. Most of my
+changes are about what I can do without putting the controller down.
 
-It implements the user interface of [littlesounddj](https://www.littlesounddj.com/lsd/index.php) and precedes [M8 tracker](https://www.dirtywave.com), two popular trackers greatly loved in the tracker community.
+## From a recording to a loop
 
-All versions are available for free under the [GPLv3 License](LICENSE). If you like the project and want to contribute, don't hesitate to make a pull request for this repo.
+Here’s one way to try the [Linux X64 build](#build-and-run-on-linux) with the
+default shortcuts. **R** means the right shoulder button (**X** on the uConsole).
 
-## About This Fork
+1. In **Song**, stop playback, turn rendering off and move to an empty slot.
+   Press **B + Start** to record. Press **Start** to stop and choose whether
+   to save, discard or try again.
+   Saving the take creates a chain, a phrase and a sampler instrument.
+2. From the recorded slot, follow **R + Right** through Chain and Phrase
+   to Instrument. Press **A** on **Edit** beside the sample.
+   In the [Sample Editor](docs/SampleEditor.md), use **Sel Beat** to select
+   a musical length at the song tempo. Switch to **Sel Samp** to fine-tune
+   the boundaries one frame at a time.
+3. Double-tap **A** on **Loop Start** and **Loop End** to copy the selection
+   boundaries. Choose a loop mode and press **Start** to preview. You can
+   keep adjusting the loop while it plays.
+4. In Song mode, **R + Start** toggles song playback from the editor.
+   To chop the loop into four equal parts, set **Slice to** to `04` and
+   tap **A**. You can move the markers individually afterwards.
 
-This build is derivative of the work of the original author `m-.-n`
-aka [Marc Nostromo](https://github.com/Mdashdotdashn/LittleGPTracker).
-The original work and releasing the source code has laid the foundation for everything in this repo.
+Use **Save As** to keep the original WAV. Save the project to keep the
+instrument’s loop and slice settings.
 
-All implemented features have been tested not to break old
-projects but make sure to backup your old cherished work
-just to be safe &#9829;
+## What’s changed in this fork
 
-## Releases
+### Writing and arranging
 
-### Current Builds
+- **12 tracks** on SDL2 builds, with per-note velocity for samples, synths
+  and MIDI. The two-line track indicators show the note and instrument.
+- **Three FX columns** per phrase step, processed from left to right.
+  The command picker groups sequencer and instrument effects. See the
+  [FX reference](docs/FX.md).
+- **Selections you can play.** Tap Select to start or extend a selection.
+  Move it with A + arrows, or loop it with Start in Song, Chain and Phrase.
+  Select + A pastes in those views and in Table.
 
-Latest releases from this fork here:
+### Sound and recording
 
-- [Releases](https://github.com/djdiskmachine/LittleGPTracker/releases)
+- **Sampler and Plaits** share the Instrument page on Linux X64. Choose
+  from 24 synthesis models and shape the sound with Harmonics, Timbre,
+  Morph and Decay. Switching engines resets that instrument’s parameters,
+  so try it in a free slot first. [Plaits guide](docs/plaits.md)
+- **Shared stereo reverb** uses the reverb from Mutable Instruments Clouds.
+  Raise **Send** on a mixer channel, then press **R + Down** to adjust the
+  effect on the **E** page. [Routing and controls](docs/clouds.md)
+- **Recording** supports mono or stereo input, metering, a metronome,
+  count-in and latency compensation. Open **Project → Record Options**
+  to set up a take. [Recording controls](docs/Shortcuts.md#recording-on-linux-x64)
+- **Waveform editing** includes 1:1 zoom, crop, delete, normalize, fades,
+  silence, duplicate, reverse, invert and one level of undo.
+- **MIDI Options** lets you select an output and send clock, transport
+  messages or both.
 
+### Screen and controls
 
-## Documentation
+The widescreen layout uses a 480 × 270 canvas. Instrument and Project group
+related controls in two columns. Volume, drive and other continuous values
+have bars beside the numbers. On Linux X64, **Project → Settings** lets you
+switch fonts, including the thin Pixel font with a slashed zero.
 
-All the relevant documentation can be found in [Docs](docs) directory.
+You can change which physical buttons you use independently of what their
+combinations do. The supplied controller profiles cover my uConsole and
+Logitech F710 setups.
 
-Recommended reading to get you started:
+| File | What to change |
+| --- | --- |
+| [config.xml](projects/config.xml) | Project and sample folders, active controller profile, display, colours and recording latency |
+| [mapping.xml](projects/mapping.xml) | Which keys and controller buttons send each tracker input |
+| [shortcuts.xml](projects/shortcuts.xml) | What a button combination does, across views or in a single view |
 
-- [What is Little Piggy Tracker](docs/wiki/What-is-LittlePiggyTracker.md)
-- [Quick-Start Guide](docs/wiki/quick_start_guide.md)
-- [Little Piggy Tracker Configuration](docs/LittlePiggyTrackerConf.md)
-- [Tips and Tricks](docs/wiki/tips_and_tricks.md)
+The [shortcut guide](docs/Shortcuts.md) uses **L** and **R** for the shoulder
+buttons. On the uConsole profile these are **Y** and **X**. For example,
+**X + Left** in the sample browser goes up one folder, just like `[..]`.
+Restart the tracker after editing the XML files.
 
-## Features per platform
+## Build and run on Linux
 
-| Platform    | MIDI_Possible | MIDI_enabled | Soundfonts | Note                                 |
-|-------------|---------------|--------------|------------|--------------------------------------|
-| PSP         | NO            | NO           | YES        | [See notes](projects/resources/PSP/INSTALL_HOW_TO.txt) |
-| DEB         | YES           | YES          | YES        |                                      |
-| X64         | YES           | YES          | MAYBE      |                                      |
-| X86         | YES           | YES          | YES        |                                      |
-| STEAM       | YES           | YES          | MAYBE      |                                      |
-| MIYOO       | NO            | NO           | YES        | Port by [Nine-H](https://ninethehacker.xyz) |
-| W32         | YES           | YES          | YES        | Built in VS2008 with love            |
-| RASPI       | YES           | YES          | YES        | Versatile platform                   |
-| CHIP        | YES           | YES          | YES        | [See notes](projects/resources/CHIP/INSTALL_HOW_TO.txt) |
-| BITTBOY     | MAYBE         | NO           | YES        |                                      |
-| PORTMASTER  | MAYBE         | NO           | NO         | Not currently maintained in this repo, reach out to the [maintainers](https://discord.gg/JxYBp9HTAY) with questions related to Portmaster |
-| GARLIC      | NO            | NO           | NO         | No longer maintained, use Portmaster|
-| GARLICPLUS  | MAYBE         | NO           | YES        | Port by [Simotek](http://simotek.net)|
-| RG35XXPLUS  | MAYBE         | NO           | YES        | Port by [Simotek](http://simotek.net)|
-| MACOS       | YES           | YES          | MAYBE      | Port by [clsource](https://genserver.social/clsource) |
+The regular `PLATFORM=X64` target includes Plaits and Clouds. On Debian or
+Ubuntu, run these commands from the repository root.
 
-* **MIDI functionality __greatly__ depends on kernel support, please feature request your favourite OS maintainer =)**
+```sh
+sudo apt install build-essential pkg-config libsdl2-dev libasound2-dev libjack-dev python3 python3-pillow
+cd projects
+make PLATFORM=X64
+```
+
+**Before the first launch**, edit [config.xml](projects/config.xml). The
+checked-in paths point to directories on my machine. Set `ROOTFOLDER` to a
+writable directory for your projects and `SAMPLELIB` to your sample library.
+Choose a matching `MAPPING_PROFILE` in the same file. Set `AUTO_LOAD_LAST`
+to `NO` to start at the project picker.
+
+Run `./lgpt.x64` from the `projects` directory. **Alt + Enter** toggles
+fullscreen. See the [build notes](projects/README.md) for other targets.
+Feature availability varies by platform.
+
+## Bringing existing projects over
+
+**Work on a copy first.** The 12-track build reads older eight-track songs
+and leaves the extra tracks empty. When saving, it also writes an eight-track
+version of the song grid for older readers. Opening and saving the project
+in an older build can lose tracks 9–12 and other data specific to this fork.
+
+The [original quick-start guide](docs/wiki/quick_start_guide.md) explains the
+tracker basics. For the controls in this fork, use the [shortcut guide](docs/Shortcuts.md).
+The [changelog](CHANGELOG) has the detailed history.
+
+## Credits and licence
+
+LittleGPTracker was created by [Marc Nostromo (m-.-n)](https://github.com/Mdashdotdashn/LittleGPTracker).
+Thanks to Marc for releasing the source, and to
+[djdiskmachine and the Little Piggy Tracker contributors](https://github.com/djdiskmachine/LittleGPTracker)
+for the version this fork builds on.
+
+This project is distributed under [GPLv3](LICENSE). The licence file also
+includes the original BSD terms. The [Mutable Instruments DSP sources](sources/Externals/Mutable/README.md)
+retain their [MIT licence](sources/Externals/Mutable/LICENSE).
