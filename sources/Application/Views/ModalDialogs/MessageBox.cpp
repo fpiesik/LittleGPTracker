@@ -53,7 +53,8 @@ void MessageBox::DrawView() {
 		const char *text=buttonText[button_[i]] ;
 		x=offset*(i+1)-strlen(text)/2 ;
 		props.invert_=(i==selected_)?true:false ;
-		DrawString(x,y,text,props) ;
+        SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
+        DrawString(x,y,text,props) ;
 	}	
 } ;
 

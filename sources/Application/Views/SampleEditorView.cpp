@@ -124,13 +124,14 @@ SampleEditorView::~SampleEditorView() {
 void SampleEditorView::text(int x, int y, const char *s, bool selected) {
     GUITextProperties p;
     p.invert_ = selected;
-    SetColor(selected ? CD_HILITE2 : CD_NORMAL);
+    SetColor(selected ? CD_CURSOR : CD_NORMAL);
     DrawString(x, y, s, p);
 }
 
 void SampleEditorView::drawDigit(int x, int y, char value) {
     GUITextProperties props;
     props.invert_ = true;
+    props.extendBackgroundTop1_ = true;
     SetColor(CD_NORMAL);
     const char digit[] = {value, 0};
     DrawString(x, y, digit, props);

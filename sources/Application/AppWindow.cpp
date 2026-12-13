@@ -197,10 +197,11 @@ void AppWindow::DrawString(const char *string, GUIPoint &pos,
     len = MIN(len - offset, SCREEN_COLUMNS - x);
     int index = x + SCREEN_COLUMNS * pos._y;
     memcpy(_charScreen + index, string + offset, len);
-    unsigned char prop =
-        colorIndex_ | (props.invert_ ? PROP_INVERT : 0) |
-        (props.indicatorEdge_ << PROP_INDICATOR_EDGE_SHIFT) |
-        (props.extendBackgroundTop1_ ? PROP_EXTEND_BACKGROUND_TOP_1 : 0);
+    const bool extendTop = props.extendBackgroundTop1_ ||
+                           (props.invert_ && colorIndex_ == CD_CURSOR);
+    unsigned char prop = colorIndex_ | (props.invert_ ? PROP_INVERT : 0) |
+                         (props.indicatorEdge_ << PROP_INDICATOR_EDGE_SHIFT) |
+                         (extendTop ? PROP_EXTEND_BACKGROUND_TOP_1 : 0);
     memset(_charScreenProp + index, prop, len);
 };
 

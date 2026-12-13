@@ -394,7 +394,7 @@ void MixerView::DrawView() {
     // Row 0: Track number / Solo / Mute
     if (mixerRow_ == 0) {
         rowLabelProps.invert_ = true;
-        SetColor(CD_HILITE2);
+        SetColor(CD_CURSOR);
     } else {
         rowLabelProps.invert_ = false;
         SetColor(CD_NORMAL);
@@ -403,8 +403,7 @@ void MixerView::DrawView() {
 
     for (int i = 0; i < SONG_CHANNEL_COUNT; i++) {
         props.invert_ = (i == viewData_->mixerCol_ && mixerRow_ == 0);
-        SetColor((i == viewData_->mixerCol_ && mixerRow_ == 0) ? CD_HILITE2
-                                                               : CD_COL_TITLE);
+        SetColor(props.invert_ ? CD_CURSOR : CD_COL_TITLE);
 
         if (playerInst->IsChannelMuted(i)) {
             DrawString(pos._x, pos._y, "M ", props);
@@ -421,7 +420,7 @@ void MixerView::DrawView() {
     pos._y += 1;
     if (mixerRow_ == 1) {
         rowLabelProps.invert_ = true;
-        SetColor(CD_HILITE2);
+        SetColor(CD_CURSOR);
     } else {
         rowLabelProps.invert_ = false;
         SetColor(CD_NORMAL);
@@ -431,8 +430,7 @@ void MixerView::DrawView() {
     pos._x = anchor._x;
     for (int i = 0; i < SONG_CHANNEL_COUNT; i++) {
         props.invert_ = (i == viewData_->mixerCol_ && mixerRow_ == 1);
-        SetColor((i == viewData_->mixerCol_ && mixerRow_ == 1) ? CD_HILITE2
-                                                               : CD_NORMAL);
+        SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
 
         int vol = mixer->GetChannelVolume(i);
         hex2char(vol, hex);
@@ -445,7 +443,7 @@ void MixerView::DrawView() {
     pos._y += 3;
     if (mixerRow_ == 2) {
         rowLabelProps.invert_ = true;
-        SetColor(CD_HILITE2);
+        SetColor(CD_CURSOR);
     } else {
         rowLabelProps.invert_ = false;
         SetColor(CD_NORMAL);
@@ -455,7 +453,7 @@ void MixerView::DrawView() {
     pos._x = anchor._x;
     for (int i = 0; i < SONG_CHANNEL_COUNT; i++) {
         props.invert_ = (i == viewData_->mixerCol_ && mixerRow_ == 2);
-        SetColor((i == viewData_->mixerCol_ && mixerRow_ == 2) ? CD_HILITE2 : CD_NORMAL);
+        SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
 
         int hpf = mixer->GetChannelHPF(i);
         char code[4];
@@ -478,7 +476,7 @@ void MixerView::DrawView() {
     pos._y += 4;
     if (mixerRow_ == 3) {
         rowLabelProps.invert_ = true;
-        SetColor(CD_HILITE2);
+        SetColor(CD_CURSOR);
     } else {
         rowLabelProps.invert_ = false;
         SetColor(CD_NORMAL);
@@ -488,7 +486,7 @@ void MixerView::DrawView() {
     pos._x = anchor._x;
     for (int i = 0; i < SONG_CHANNEL_COUNT; i++) {
         props.invert_ = (i == viewData_->mixerCol_ && mixerRow_ == 3);
-        SetColor((i == viewData_->mixerCol_ && mixerRow_ == 3) ? CD_HILITE2 : CD_NORMAL);
+        SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
 
         unsigned short lpf = mixer->GetChannelLPF(i);
         char lpfCode[5];
@@ -520,11 +518,11 @@ void MixerView::DrawView() {
     pos = anchor;
     pos._y += 5;
     rowLabelProps.invert_ = mixerRow_ == 4;
-    SetColor(mixerRow_ == 4 ? CD_HILITE2 : CD_NORMAL);
+    SetColor(mixerRow_ == 4 ? CD_CURSOR : CD_NORMAL);
     DrawString(pos._x - 5, pos._y, "SEND", rowLabelProps);
     for (int i = 0; i < SONG_CHANNEL_COUNT; ++i) {
         props.invert_ = i == viewData_->mixerCol_ && mixerRow_ == 4;
-        SetColor(props.invert_ ? CD_HILITE2 : CD_NORMAL);
+        SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
         hex2char(mixer->GetChannelSend(i), hex);
         DrawString(pos._x, pos._y, hex, props);
         pos._x += dx;

@@ -35,7 +35,7 @@ class ModeField : public UIIntVarField {
     void Draw(GUIWindow &window, int offset) {
         GUITextProperties props;
         props.invert_ = HasFocus();
-        static_cast<AppWindow &>(window).SetColor(HasFocus() ? CD_HILITE2
+        static_cast<AppWindow &>(window).SetColor(HasFocus() ? CD_CURSOR
                                                              : CD_ROW);
         GUIPoint pos = GetPosition();
         pos._y += offset;

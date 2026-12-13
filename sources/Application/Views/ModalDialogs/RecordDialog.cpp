@@ -353,9 +353,11 @@ void RecordDialog::DrawView() {
         const char *choices[] = {"Yes", "No, abort", "No, rec again"};
         for (int i = 0; i < 3; ++i) {
             props.invert_ = selected_ == i;
+            SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
             DrawString(0, i + 2, choices[i], props);
         }
         props.invert_ = false;
+        SetColor(CD_NORMAL);
         DrawString(0, 6, error_.c_str(), props);
     }
 }

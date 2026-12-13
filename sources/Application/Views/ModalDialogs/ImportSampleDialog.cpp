@@ -66,8 +66,8 @@ void ImportSampleDialog::DrawView() {
 			const std::string p=current.GetName() ;
 
 			if (count==currentSample_) {
-				SetColor(CD_HILITE2) ;
-				props.invert_=true ;
+                SetColor(CD_CURSOR);
+                props.invert_=true ;
 			} else {
 				SetColor(CD_NORMAL) ;
                 props.invert_ = current.Matches("*.sf2");
@@ -95,7 +95,8 @@ void ImportSampleDialog::DrawView() {
 		const char *text=buttonText[i] ;
 		x=offset*(i+1)-strlen(text)/2 ;
 		props.invert_=(i==selected_)?true:false ;
-		DrawString(x,y,text,props) ;
+        SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
+        DrawString(x,y,text,props) ;
 	}	
 } ;
 

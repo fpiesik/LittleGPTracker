@@ -40,6 +40,7 @@ void NewProjectDialog::DrawView() {
     buffer[1] = 0;
     for (int i = 0; i < MAX_NAME_LENGTH; i++) {
         props.invert_ = ((i == currentChar_) && (selected_ == 0));
+        SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
         buffer[0]=name_[i] ;
         DrawString(x + i, 2, buffer, props);
     }
@@ -57,27 +58,32 @@ void NewProjectDialog::DrawView() {
                 // Draw SPACE
                 props.invert_ =
                     (row == keyboardRow_ && isInSpaceSection(keyboardCol_));
+                SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
                 DrawString(startX, 4 + row, "[_]", props);
 
                 // Draw <-
                 props.invert_ =
                     (row == keyboardRow_ && isInBackSection(keyboardCol_));
+                SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
                 DrawString(startX + 4, 4 + row, "<-", props);
 
                 // Draw END
                 props.invert_ =
                     (row == keyboardRow_ && isInDoneSection(keyboardCol_));
+                SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
                 DrawString(startX + 8, 4 + row, "OK", props);
             } else {
                 for (int col = 0; col < len; col++) {
                     props.invert_ =
                         (row == keyboardRow_ && col == keyboardCol_);
+                    SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
                     buffer[0] = rowStr[col];
                     DrawString(startX + col, 4 + row, buffer, props);
                 }
             }
         }
         props.invert_ = false;
+        SetColor(CD_NORMAL);
         int xOffset = 0, yOffset = 13;
         const Shortcuts &shortcuts = Shortcuts::Get();
         if (shortcuts.Matches(Shortcuts::NewProjectKeyboardInput, EPBM_A,
@@ -103,6 +109,7 @@ void NewProjectDialog::DrawView() {
         const char *text = buttonText[i];
         x = (offset * (i + 1) - strlen(text) / BUTTONS_LENGTH) - 2;
         props.invert_=(selected_==i+1) ;
+        SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
         DrawString(x, 4, text, props);
     }
     View::EnableNotification();

@@ -51,8 +51,8 @@ void UIIntVarOffField::Draw(GUIWindow &w,int offset) {
 	GUIPoint position=GetPosition() ;
 
 	if (focus_) {
-		((AppWindow&)w).SetColor(CD_HILITE2) ;
-		props.invert_=true ;
+        ((AppWindow &)w).SetColor(CD_CURSOR);
+        props.invert_=true ;
 	} else {
 		((AppWindow&)w).SetColor(CD_NORMAL) ;
 	}

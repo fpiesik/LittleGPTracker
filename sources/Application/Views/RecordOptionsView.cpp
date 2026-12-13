@@ -34,6 +34,7 @@ void RecordOptionsView::DrawView() {
         volume, countIn};
     for (int i = 0; i < 4; ++i) {
         props.invert_ = selected_ == i;
+        SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
         DrawString(anchor._x, anchor._y + i, rows[i].c_str(), props);
     }
     drawMap();

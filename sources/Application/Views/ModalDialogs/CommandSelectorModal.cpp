@@ -174,7 +174,7 @@ void CommandSelectorModal::DrawView() {
             bool isSelected = (r == selectedRow_ && c == selectedCol_);
 
             props.invert_ = isSelected;
-            SetColor(isSelected ? CD_HILITE2 : CD_NORMAL);
+            SetColor(isSelected ? CD_CURSOR : CD_NORMAL);
             DrawString(c * CommandSelectorCommon::kCellPitch, r,
                        CommandSelectorCommon::commandLabel(cmd), props);
         }

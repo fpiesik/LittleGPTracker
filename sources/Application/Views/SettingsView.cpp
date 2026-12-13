@@ -10,6 +10,7 @@ void SettingsView::DrawView() {
     GUIPoint title = GetTitlePosition();
     DrawString(title._x, title._y, "Settings", props);
     GUIPoint anchor = GetAnchor();
+    SetColor(CD_CURSOR);
     props.invert_ = true;
     DrawString(anchor._x, anchor._y, CurrentFontLabel(), props);
     drawMap();

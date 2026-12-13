@@ -166,8 +166,9 @@ void GrooveView::DrawView() {
 		} else {
 			strcpy(buffer,"--") ;
 		} ;
-		props.invert_=(j==position_) ; 
-		DrawString(pos._x,pos._y,buffer,props) ;
+        props.invert_ = (j == position_);
+        SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
+        DrawString(pos._x,pos._y,buffer,props) ;
 		pos._y++ ;
 	}
 
