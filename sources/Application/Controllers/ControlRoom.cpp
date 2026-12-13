@@ -1,5 +1,7 @@
 
 #include "ControlRoom.h"
+#include "Application/Commands/NodeList.h"
+#include <cstring>
 #include "Services/Controllers/ControllerService.h"
 #include "Services/Controllers/MultiChannelAdapter.h"
 #include "System/Console/Trace.h"
@@ -81,6 +83,11 @@ void LoadMappings(ControlRoom &room, TiXmlElement *parent) {
         const char *src = element->Attribute("src");
         const char *dst = element->Attribute("dst");
         if (src && dst) {
+            // Accept mappings written before the L/R event rename.
+            if (!std::strcmp(dst, "/event/select"))
+                dst = URL_EVENT_SELECT;
+            else if (!std::strcmp(dst, "/event/start"))
+                dst = URL_EVENT_START;
             room.Attach(dst, src);
         }
     }

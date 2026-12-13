@@ -88,6 +88,9 @@ __wrap__ZN4View7DoModalEP9ModalViewPFvRS_RS0_E(View *, ModalView *modal,
     delete modal;
 }
 
+static int commandPreviewCalls;
+static void PreviewCommand(View &, ModalView &) { ++commandPreviewCalls; }
+
 typedef std::vector<Shortcuts::Action> Actions;
 static Actions Legacy(unsigned m, bool pressed, bool selection) {
     Actions result;
@@ -724,6 +727,17 @@ int main(int argc, char **argv) {
         view.ProcessButtonMask(EPBM_R, false);
         assert(playCalls == 2);
     }
+    // Both bindings match the chord. Only the more specific one should play.
+    assert(Load(configured, "<SHORTCUTS version='1'>"
+                            "<GROUP action='play' keys='START'/>"
+                            "<GROUP action='play_from_start' keys='Y+START'/>"
+                            "</SHORTCUTS>"));
+    {
+        TestTable view(window, &data);
+        playCalls = 0;
+        view.ProcessButtonMask(EPBM_L | EPBM_START, true);
+        assert(playCalls == 1 && playFromStart);
+    }
     assert(Load(configured,
                 "<SHORTCUTS version='1'>"
                 "<GROUP action='selection' keys='SELECT+B'/>"
@@ -753,9 +767,11 @@ int main(int argc, char **argv) {
     // The editor opens this shared dialog with A+direction still held.
     TestTable parent(window, &data);
     FourCC command = I_CMD_ARPG;
-    CommandSelectorModal picker(parent, &command);
+    CommandSelectorModal picker(parent, &command, PreviewCommand);
     picker.ProcessButtonMask(EPBM_A | EPBM_RIGHT, true);
     assert(!picker.IsFinished() && command != I_CMD_ARPG);
+    assert(commandPreviewCalls == 1);
+    const FourCC preview = command;
     picker.ProcessButtonMask(EPBM_A, false);
     assert(!picker.IsFinished());
     picker.ProcessButtonMask(EPBM_B, true);
@@ -769,7 +785,8 @@ int main(int argc, char **argv) {
         "</SHORTCUTS>"));
     CommandSelectorModal remapped(parent, &command);
     remapped.ProcessButtonMask(EPBM_RIGHT, true);
-    FourCC preview = command;
+    // Without a preview callback the command changes only on confirmation.
+    assert(command == I_CMD_ARPG);
     remapped.ProcessButtonMask(EPBM_A, true);
     assert(!remapped.IsFinished());
     remapped.ProcessButtonMask(EPBM_SELECT, true);
@@ -890,7 +907,7 @@ int main(int argc, char **argv) {
                 "<SHORTCUTS version='1'>"
                 "<BIND action='record.close' keys='SELECT+R' event='press'/>"
                 "</SHORTCUTS>"));
-    assert(configured.KeyNames(Shortcuts::RecordClose) == "R+SELECT");
+    assert(configured.KeyNames(Shortcuts::RecordClose) == "X+L");
     record.ProcessButtonMask(EPBM_A, true);
     record.ProcessButtonMask(EPBM_SELECT | EPBM_R, false);
     assert(!record.IsFinished());

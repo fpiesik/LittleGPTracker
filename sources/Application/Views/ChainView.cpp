@@ -382,7 +382,15 @@ void ChainView::ProcessButtonMask(unsigned short mask, bool pressed) {
     if (mask == EPBM_A_TAP)
         return;
 
-    if (mask == EPBM_SELECT_TAP) {
+    const bool separateClone = shortcuts.IsBound(Shortcuts::ChainBeginClone);
+    if (!clipboard_.active_ && viewMode_ != VM_CLONE &&
+        shortcuts.Matches(Shortcuts::ChainBeginClone, mask, pressed)) {
+        viewMode_ = VM_CLONE;
+        return;
+    }
+    if (mask == EPBM_SELECT_TAP ||
+        (separateClone && !clipboard_.active_ &&
+         shortcuts.Matches(Shortcuts::ChainBeginCloneSelection, mask, pressed))) {
         const Shortcuts::Action action = clipboard_.active_
             ? Shortcuts::ChainSelectionExtend
             : Shortcuts::ChainBeginCloneSelection;
@@ -424,7 +432,7 @@ void ChainView::ProcessButtonMask(unsigned short mask, bool pressed) {
         if (shortcuts.Matches(Shortcuts::ChainClone, mask, pressed)) {
             clonePosition();
             mask = shortcuts.RemainingButtons(Shortcuts::ChainClone, mask);
-        } else {
+        } else if (!separateClone) {
             viewMode_ = VM_SELECTION;
         }
     };
@@ -520,7 +528,9 @@ void ChainView::processNormalButtonMask(unsigned short mask) {
         SetChanged();
         NotifyObservers(&ve);
     }
-    if (shortcuts.Matches(Shortcuts::ChainPlayFromStart, mask, true)) {
+    const bool fromStart =
+        shortcuts.Matches(Shortcuts::ChainPlayFromStart, mask, true);
+    if (fromStart) {
         player->OnStartButton(PM_CHAIN, viewData_->songX_, true,
                               viewData_->chainRow_);
     }
@@ -539,7 +549,7 @@ void ChainView::processNormalButtonMask(unsigned short mask) {
     if (shortcuts.Matches(Shortcuts::ChainRight, mask, true)) {
         updateCursor(1, 0);
     }
-    if (shortcuts.Matches(Shortcuts::ChainPlay, mask, true)) {
+    if (!fromStart && shortcuts.Matches(Shortcuts::ChainPlay, mask, true)) {
         player->OnStartButton(PM_CHAIN, viewData_->songX_, false,
                               viewData_->chainRow_);
     }

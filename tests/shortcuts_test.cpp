@@ -66,6 +66,59 @@ static bool Load(Shortcuts &s, const char *xml) {
 }
 
 static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
+    assert(Load(configured, "<SHORTCUTS version='2'>"
+                            "<GROUP action='selection' keys='L'/>"
+                            "<GROUP action='play' keys='R'/>"
+                            "<BIND action='groove.clear' keys='Y+X' "
+                            "exclude='L+R' event='press'/>"
+                            "</SHORTCUTS>"));
+    assert(configured.Matches(Shortcuts::TableSelect, EPBM_SELECT_TAP, true));
+    assert(configured.Matches(Shortcuts::GroovePlay, EPBM_START, true));
+    assert(!configured.Matches(Shortcuts::GroovePlay, EPBM_R, true));
+    const unsigned short yx = EPBM_L | EPBM_R;
+    assert(configured.Matches(Shortcuts::GrooveClear, yx, true));
+    assert(!configured.Matches(Shortcuts::GrooveClear, yx | EPBM_START, true));
+    assert(!configured.Matches(Shortcuts::GrooveClear, yx | EPBM_SELECT, true));
+
+    assert(Load(configured,
+                "<SHORTCUTS version='1'>"
+                "<GROUP action='play' keys='SELECT'/>"
+                "<GROUP action='play_from_start' keys='Y+SELECT'/>"
+                "<BIND action='project.play' keys='A' event='press'/>"
+                "</SHORTCUTS>"));
+    assert(configured.KeyNames(Shortcuts::ProjectPlay) == "A");
+    assert(configured.KeyNames(Shortcuts::SongSelectionPlay) == "R");
+    assert(configured.KeyNames(Shortcuts::PhrasePlaySong) == "X+R");
+    assert(configured.KeyNames(Shortcuts::GroovePlay) == "L");
+    assert(configured.KeyNames(Shortcuts::MixerPlay) == "L");
+    assert(configured.KeyNames(Shortcuts::FxPlay) == "L");
+    assert(configured.KeyNames(Shortcuts::TablePlay) == "L");
+    assert(configured.KeyNames(Shortcuts::ChainPlay) == "L");
+    assert(configured.KeyNames(Shortcuts::InstrumentPlay) == "L");
+    assert(configured.KeyNames(Shortcuts::SongPlay) == "L");
+    assert(configured.KeyNames(Shortcuts::PhrasePlay) == "L");
+    assert(configured.KeyNames(Shortcuts::GroovePlayFromStart) == "Y+L");
+    assert(configured.KeyNames(Shortcuts::MixerPlayFromStart) == "Y+L");
+    assert(configured.KeyNames(Shortcuts::FxPlayFromStart) == "Y+L");
+    assert(configured.KeyNames(Shortcuts::TablePlayFromStart) == "Y+L");
+    assert(configured.KeyNames(Shortcuts::ChainPlayFromStart) == "Y+L");
+    assert(configured.KeyNames(Shortcuts::InstrumentPlayFromStart) == "Y+L");
+
+    assert(Load(configured,
+                "<SHORTCUTS version='1'>"
+                "<GROUP action='clone' keys='X+A'/>"
+                "<BIND action='song.deep_clone' keys='Y+B' event='press'/>"
+                "</SHORTCUTS>"));
+    const Shortcuts::Action clones[] = {
+        Shortcuts::ChainClone, Shortcuts::SongClone,
+        Shortcuts::PhraseCloneInstrument, Shortcuts::PhraseCloneTable,
+        Shortcuts::InstrumentCloneTable};
+    for (size_t i = 0; i < sizeof(clones) / sizeof(*clones); ++i) {
+        assert(configured.Matches(clones[i], EPBM_R | EPBM_A, true));
+        assert(!configured.Matches(clones[i], EPBM_L | EPBM_A, true));
+    }
+    assert(configured.KeyNames(Shortcuts::SongDeepClone) == "Y+B");
+
     assert(Load(configured, "<SHORTCUTS version='1'>"
                             "<GROUP action='selection' keys='B+L'/>"
                             "<GROUP action='selection_cancel' keys='A'/>"
@@ -98,6 +151,8 @@ static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
                 "event='press'/>"
                 "<GROUP action='selection_copy' keys='R'/>"
                 "<GROUP action='selection_play' keys='L+START'/>"
+                "<GROUP action='stop' keys='SELECT+START'/>"
+                "<GROUP action='play_song' keys='Y+START'/>"
                 "<GROUP action='selection_cut' keys='A+SELECT'/>"
                 "<GROUP action='selection_paste' keys='R+SELECT'/>"
                 "<BIND action='song.paste' keys='L+A' event='press'/>"
@@ -108,22 +163,31 @@ static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
                 "<BIND action='phrase.selection_copy' keys='B' event='press'/>"
                 "</SHORTCUTS>"));
 
-    assert(configured.KeyNames(Shortcuts::TableSelect) == "R+SELECT");
-    assert(configured.KeyNames(Shortcuts::TableSelectionExtend) == "B+SELECT");
+    assert(configured.KeyNames(Shortcuts::TableSelect) == "X+L");
+    assert(configured.KeyNames(Shortcuts::TableSelectionExtend) == "B+L");
     assert(configured.KeyNames(Shortcuts::SongBeginCloneSelection) ==
-           "B+SELECT");
-    assert(configured.KeyNames(Shortcuts::InstrumentBeginClone) == "L+B");
+           "B+L");
+    assert(configured.KeyNames(Shortcuts::InstrumentBeginClone) == "Y+B");
     assert(configured.KeyNames(Shortcuts::PhraseSelectionCopy) == "B");
-    assert(configured.KeyNames(Shortcuts::SongPaste) == "L+A");
-    assert(configured.KeyNames(Shortcuts::ChainPaste) == "R+SELECT");
-    assert(configured.KeyNames(Shortcuts::PhrasePaste) == "R+SELECT");
-    assert(configured.KeyNames(Shortcuts::TablePaste) == "R+SELECT");
-    assert(configured.KeyNames(Shortcuts::PhraseMute) == "B+R");
+    assert(configured.KeyNames(Shortcuts::SongPaste) == "Y+A");
+    assert(configured.KeyNames(Shortcuts::ChainPaste) == "X+L");
+    assert(configured.KeyNames(Shortcuts::PhrasePaste) == "X+L");
+    assert(configured.KeyNames(Shortcuts::TablePaste) == "X+L");
+    assert(configured.KeyNames(Shortcuts::PhraseMute) == "B+X");
     const unsigned short play = EPBM_L | EPBM_START;
     assert(configured.Matches(Shortcuts::SongSelectionPlay, play, true));
     assert(configured.Matches(Shortcuts::ChainSelectionPlay, play, true));
     assert(configured.Matches(Shortcuts::PhraseSelectionPlay, play, true));
-    assert(!configured.Matches(Shortcuts::TableSelectionPlay, play, true));
+    assert(configured.Matches(Shortcuts::TableSelectionPlay, play, true));
+    assert(configured.Matches(Shortcuts::MixerSelectionPlay, play, true));
+    const unsigned short stop = EPBM_SELECT | EPBM_START;
+    assert(configured.Matches(Shortcuts::SongStop, stop, true));
+    assert(configured.Matches(Shortcuts::SongSelectionStop, stop, true));
+    assert(!configured.Matches(Shortcuts::RecordStop, stop, true));
+    assert(configured.Matches(Shortcuts::PhrasePlaySong, play, true));
+    assert(configured.Matches(Shortcuts::PhraseSelectionPlaySong, play, true));
+    assert(configured.Matches(Shortcuts::EditorPlaySong, play, true));
+    assert(!configured.Matches(Shortcuts::EditorPlaySong, play | EPBM_A, true));
     assert(configured.Matches(Shortcuts::ChainSelectionCancel, EPBM_SELECT_TAP,
                               true));
     assert(
@@ -169,8 +233,8 @@ static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
                                 badGroups[i] + "</SHORTCUTS>";
         assert(!Load(configured, xml.c_str()));
         assert(configured.KeyNames(Shortcuts::TableSelectionExtend) ==
-               "B+SELECT");
-        assert(configured.KeyNames(Shortcuts::TableSelect) == "R+SELECT");
+               "B+L");
+        assert(configured.KeyNames(Shortcuts::TableSelect) == "X+L");
     }
     assert(Load(configured, "<SHORTCUTS version='1'>"
                             "<GROUP action='selection' keys='SELECT'/>"
@@ -187,7 +251,7 @@ static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
         assert(!configured.Matches(action, EPBM_SELECT, true));
         assert(!configured.Matches(action, EPBM_SELECT | EPBM_A, true));
         assert(configured.Matches(action, EPBM_SELECT_TAP, true));
-        assert(configured.KeyNames(action) == "SELECT");
+        assert(configured.KeyNames(action) == "L");
     }
 }
 
@@ -254,7 +318,7 @@ int main(int argc, char **argv) {
     assert(!configured.Matches(Shortcuts::GrooveClear, 32 | 64, true));
     // Invalid edits do not replace any part of the active configuration.
     const char *bad[] = {"<SHORTCUTS/>",
-                         "<SHORTCUTS version='2'/>",
+                         "<SHORTCUTS version='3'/>",
                          "<SHORTCUTS version='1'><BIND action='unknown' "
                          "keys='A' event='press'/></SHORTCUTS>",
                          "<SHORTCUTS version='1'><BIND action='groove.clear' "

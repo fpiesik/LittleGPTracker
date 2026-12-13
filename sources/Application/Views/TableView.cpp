@@ -715,7 +715,9 @@ void TableView::processNormalButtonMask(unsigned short mask) {
             NotifyObservers(&ve);
         }
     }
-    if (shortcuts.Matches(Shortcuts::TablePlayFromStart, mask, true)) {
+    const bool fromStart =
+        shortcuts.Matches(Shortcuts::TablePlayFromStart, mask, true);
+    if (fromStart) {
         player->OnStartButton(PM_PHRASE, viewData_->songX_, true,
                               viewData_->chainRow_);
     }
@@ -731,7 +733,7 @@ void TableView::processNormalButtonMask(unsigned short mask) {
     if (shortcuts.Matches(Shortcuts::TableRight, mask, true)) {
         updateCursor(1, 0);
     }
-    if (shortcuts.Matches(Shortcuts::TablePlay, mask, true)) {
+    if (!fromStart && shortcuts.Matches(Shortcuts::TablePlay, mask, true)) {
         player->OnStartButton(PM_PHRASE, viewData_->songX_, false,
                               viewData_->chainRow_);
     }

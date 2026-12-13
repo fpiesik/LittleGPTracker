@@ -23,13 +23,13 @@ fields on the same row. The left column groups Song, File and Cleanup. The
 right column groups Master, Output and System. The bars show Volume relative
 to 100 and Drive relative to 200.
 Instrument slot changes (B+Left/Right for one slot, B+Down/Up for sixteen),
-view changes (R+Left to Phrase, R+Down to Table) and playback (START or
-R+START from the beginning) use `instrument.*` bindings. Press A twice on
+view changes (X+Left to Phrase, X+Down to Table) and playback (R or
+X+R from the beginning) use `instrument.*` bindings. Press A twice on
 Sample to import or on Table to allocate a table. The first press
 uses `begin_new`. The second uses the action for the focused row. The Edit
 Sample row opens the full-page editor with one press of `open_editor`. To clone an
-assigned sampler or MIDI table, focus Table, hold L and press B (`begin_clone`), then
-release B and press A while still holding L (`clone_table`). The instrument
+assigned sampler or MIDI table, focus Table, hold Y and press B (`begin_clone`), then
+release B and press A while still holding Y (`clone_table`). The instrument
 now points to the copy. The four direction bindings move focus. The four
 `edit_*` bindings adjust the focused parameter (A plus a direction by default).
 Opening Instrument focuses Sample for Sampler, Model for Plaits, or Channel for MIDI.
@@ -41,35 +41,35 @@ On the Engine row, hold `engine_modifier` (A) and use the navigation bindings
 to change engines. `clear_sample` purges the focused sampler instrument on its
 Sample row. `clear_table` clears the table assignment. Both default to B+A.
 Song cursor movement uses `song.down/up/left/right`. B+Down/Up moves the song
-offset by sixteen rows. L+Down/Up jumps to the next/previous section of the
+offset by sixteen rows. Y+Down/Up jumps to the next/previous section of the
 current track. In a selection the four `song.selection_*` direction bindings
 move the selection endpoint. On X64, a movement binding must explicitly require
-SELECT to work while SELECT is held. The recording shortcut takes priority.
+L to work while L is held. The recording shortcut takes priority.
 In Song, A (`song.insert`) recalls the last Chain on an empty step or remembers
 the selected Chain. Press A again (`song.next_unused`) to assign a free Chain.
-To clone the selected Chain, hold L, tap B (`song.begin_clone_selection`), then
+To clone the selected Chain, hold Y, tap B (`song.begin_clone`), then
 tap A (`song.clone`). Its Phrases are initially shared with the original.
-Keep L held and tap A again (`song.deep_clone`) for independent Phrase copies.
+Keep Y held and tap A again (`song.deep_clone`) for independent Phrase copies.
 Repeated references to the same Phrase share one copy within the new Chain.
-Song mute (R+B), solo (R+A) and unmute all (R+L) have separate normal and
+Song mute (X+B), solo (X+A) and unmute all (X+Y) have separate normal and
 selection bindings. Mute and solo affect every channel in the selected range.
-Release B or A first while holding R to undo the toggle. Release R first to
+Release B or A first while holding X to undo the toggle. Release X first to
 latch it. When changing modifiers, set `song.mute_release` or `song.solo_release`
 to the button that stays held for momentary operation.
-B+Left or B+Right toggles Song/Live mode. START loops the active selection
-in either mode. Outside a selection, START sends the usual playback request,
-B+START requests an immediate trigger when recording has a different binding
-or is unavailable, and L+START launches the current row
-across all channels in Live mode. R+START requests a stop during playback,
-and L+Left/Right nudges the tempo down/up.
-R+Right opens the Chain under the cursor if the cell contains one. R+Up opens
-Project settings and R+Down opens Mixer. Edit `song.chain`, `song.project`
+B+Left or B+Right toggles Song/Live mode. R loops the active selection
+in either mode. Outside a selection, R sends the usual playback request,
+B+R requests an immediate trigger when recording has a different binding
+or is unavailable, and Y+R launches the current row
+across all channels in Live mode. X+R requests a stop during playback,
+and Y+Left/Right nudges the tempo down/up.
+X+Right opens the Chain under the cursor if the cell contains one. X+Up opens
+Project settings and X+Down opens Mixer. Edit `song.chain`, `song.project`
 and `song.mixer` for normal navigation, or their `song.selection_*` entries
 for navigation while a selection is active.
 In Song, A+Left/Right changes the Chain number by one, and A+Down/Up by
 sixteen. When remapping these, set `song.edit_hold` to their shared modifier
-to reserve only the final Chain number. B+A cuts a cell and SELECT+A inserts the
-clipboard. While selecting, B+L extends the selection, B copies, and A+L cuts.
+to reserve only the final Chain number. B+A cuts a cell and L+A inserts the
+clipboard. While selecting, B+Y extends the selection, B copies, and A+Y cuts.
 Cuts leave empty cells; later Chains stay at their existing Song positions.
 Pasting inserts rows and clips the clipboard at the right and bottom edges of
 the song.
@@ -78,18 +78,18 @@ In Phrase, the arrows move the cursor. In selection mode the four
 In normal mode B+Left/Right moves to a neighbouring channel with a Chain on
 the current Song row. B+Up/Down moves to the adjacent Chain row if it holds
 a Phrase, keeping the cursor on the same Phrase step.
-R+Left opens Chain and R+Right opens Instrument. Each has a separate
+X+Left opens Chain and X+Right opens Instrument. Each has a separate
 `phrase.selection_*` binding while selecting. Instrument uses the instrument
 on the cursor row, then the nearest row with an instrument, then the last
-instrument remembered by the Phrase editor. In normal mode R+Down opens Table
-and R+Up opens Groove. A TABL command on the current row selects the table.
+instrument remembered by the Phrase editor. In normal mode X+Down opens Table
+and X+Up opens Groove. A TABL command on the current row selects the table.
 If both command columns contain TABL, the first one takes precedence.
-In the Song sequencer mode, START in Phrase toggles Phrase playback on the
-current track. R+START toggles Song playback from the current Song and Chain
-position. R+B toggles mute in normal editing. During a selection R+B still
-interpolates. R+A solos the current track, and R+L unmutes all tracks.
+In the Song sequencer mode, R in Phrase toggles Phrase playback on the
+current track. X+R toggles Song playback from the current Song and Chain
+position. X+B toggles mute in normal editing. During a selection X+B still
+interpolates. X+A solos the current track, and X+Y unmutes all tracks.
 Selection has separate playback, solo and unmute-all bindings. For momentary
-mute/solo, release B/A while R remains held. Release R first to latch.
+mute/solo, release B/A while X remains held. Release X first to latch.
 In Phrase, `edit_left/right` and `edit_down/up` adjust the current cell. In
 parameter columns Left/Right selects a hex digit and Up/Down changes it. In
 command columns Left/Right cycles commands, and `command_picker_up/down`
@@ -100,17 +100,16 @@ the selection movement shortcuts.
 Pressing it again retriggers the preview, without interrupting normal playback.
 `audition_hold` (A) keeps preview active through subsequent button presses.
 In Phrase, B+A cuts at the cursor. Cutting a note also takes its velocity and
-instrument. Cutting a command also takes its parameter. SELECT+A pastes, wrapping
-from step 0F to 00 within the same Phrase. To select, press B+L and then move
-the cursor. B+L extends the active selection across all columns, then across
-all steps. B copies, A+L cuts, and B+R interpolates between the endpoints of
-a single note, velocity or parameter column. The initial B+L binding
-(`phrase.begin_clone_selection`) also arms the existing clone gesture.
+instrument. Cutting a command also takes its parameter. L+A pastes, wrapping
+from step 0F to 00 within the same Phrase. To select, tap L and then move
+the cursor. L extends the active selection across all columns, then across
+all steps. B copies, A+Y cuts, and B+X interpolates between the endpoints of
+a single note, velocity or parameter column.
 A (`phrase.insert`) recalls the last note, instrument or command on an empty
 cell, or remembers the value on an occupied cell. In the instrument column,
 press A again (`phrase.next_instrument`) to select a free sampler slot. In
 either TABL parameter column, the second press (`phrase.next_table`) assigns a
-free table. To clone, hold L, tap B, release B and tap A while still holding L.
+free table. To clone, hold Y, tap B, release B and tap A while still holding Y.
 In the note, velocity and instrument columns this copies the row's instrument
 (`phrase.clone_instrument`). On a TABL parameter it copies the referenced
 table (`phrase.clone_table`). The current row then references the copy.
@@ -125,10 +124,10 @@ tests for those behaviors before exposing them in this file.
 
 ## Editing a binding
 
-For example, change Groove's clear action from B+A to L+A:
+For example, change Groove's clear action from B+A to Y+A:
 
 ```xml
-<BIND action="groove.clear" keys="L+A" exclude="B" event="press" />
+<BIND action="groove.clear" keys="Y+A" exclude="B" event="press" />
 ```
 
 Replace the existing entry; do not add a second entry for the same action.
@@ -142,14 +141,20 @@ This action changes only Groove's current step. Other views retain B+A.
 - `event="press"` matches button-down events, including existing arrow repeats.
 - `event="release"` matches button-up events against the buttons **still held
   after release**. It does not identify which button was released. For example,
-  `keys="L" exclude="A"` matches releasing A while L remains held, but also
+  `keys="Y" exclude="A"` matches releasing A while Y remains held, but also
   releasing another button while those conditions hold. Use this only when
   that behavior is intended; release-specific gestures need further migration.
 
-Supported names are `A`, `B`, `L`, `R`, `START`, `SELECT`, `LEFT`, `RIGHT`, `UP`,
+Supported names are `A`, `B`, `Y`, `X`, `R`, `L`, `LEFT`, `RIGHT`, `UP`,
 and `DOWN`, with exact capitalization and no whitespace inside `keys` or
 `exclude`. These are logical pad buttons; physical keyboard/controller mappings
 remain in `config.xml` and `mapping.xml`.
+In `<SHORTCUTS version="2">`, L maps to `/event/l` (formerly SELECT) and R
+to `/event/r` (formerly START). Y and X remain separate buttons. The parser
+also accepts SELECT and START. Version 1 keeps L and R as aliases for Y and X.
+When migrating a version 1 file, first replace standalone L and R tokens with
+Y and X in both `keys` and `exclude`, then replace SELECT and START with L
+and R and change the version to 2.
 
 In Groove, all matching actions run in the established handler order, not XML order.
 Mixer, FX and Table selection mode have consuming actions and priorities as
@@ -157,28 +162,34 @@ described below.
 Overlapping bindings are allowed because existing controls can trigger several
 actions together. For example, the original B+A+RIGHT advances the groove and
 clears its current step. Changing one action does not automatically suppress
-another action with an overlapping binding. To make L+A exclusively clear,
-add L to the `exclude` list of any other binding that would also match it.
+another action with an overlapping binding. To make Y+A exclusively clear,
+add Y to the `exclude` list of any other binding that would also match it.
 
 Holding a direction retains the existing `KEYDELAY`/`KEYREPEAT` behavior.
 Mapping an action to a button without a direction does not give it autorepeat.
 There is no hot reload or graphical shortcut editor in this stage.
 
-### Shared selection shortcuts
+### Shared shortcuts
 
 Edit a `GROUP` entry in `shortcuts.xml` to change the gesture in every
-listed view. These entries also work in a sparse `SHORTCUTS version="1"`
+listed view. These entries also work in a sparse `SHORTCUTS version="2"`
 file.
 
 | Group | Default `keys` | Views and actions |
 | --- | --- | --- |
-| `selection` | `B+L` | Enter and extend the selection in Song, Chain, Phrase and Table. The entry gesture in Song, Chain and Phrase also arms the existing clone sequence. |
+| `play` | `R` | Playback in Groove, Mixer, FX, Table, Chain, Instrument, Project, Song and Phrase. |
+| `play_from_start` | `X+R` | Modified playback in Groove, Mixer, FX, Table, Chain and Instrument. |
+| `stop` | `X+R` | Stop playback in Song with or without a selection. Recording uses `record.stop` separately. |
+| `play_song` | `X+R` | Play the song from Phrase with or without a selection, or from the sample editor. |
+| `begin_clone` | `Y+B` | Prepare a clone in Song, Chain, Phrase or Instrument. Hold Y, tap B and release B. |
+| `clone` | `Y+A` | Complete a pending clone in Chain, Song (including deep clone), Phrase (instrument or table) and Instrument (table). |
+| `selection` | `L` | Enter and extend the selection in Song, Chain, Phrase and Table. |
 | `selection_cancel` | Short `A` | End the selection in Song, Chain, Phrase and Table and place the cursor at its top-left cell. |
-| `selection_copy` | `B` | Copy the selection in Song, Chain, Phrase and Table. |
-| `selection_cut` | `A+L` | Cut the selection in Song, Chain, Phrase and Table. |
-| `selection_paste` | `SELECT+A` | Paste the clipboard at the cursor in normal mode in Song, Chain, Phrase and Table. |
-| `selection_interpolate` | `B+R` | Interpolate the selection in Phrase and Table. |
-| `selection_play` | `START` | Start or stop looping the selection in Song, Chain and Phrase. |
+| `selection_copy` | `B+L` | Copy the selection in Song, Chain, Phrase and Table. |
+| `selection_cut` | `A+B` | Cut the selection in Song, Chain, Phrase and Table. |
+| `selection_paste` | `L+A` | Paste the clipboard at the cursor in normal mode in Song, Chain, Phrase and Table. |
+| `selection_interpolate` | `B+X` | Interpolate the selection in Phrase and Table. |
+| `selection_play` | `R` | Loop the selection in Song, Chain and Phrase, or control playback in Mixer and Table selection mode. |
 | `selection_move_up`, `selection_move_down` | `A+UP`, `A+DOWN` | Move the selection through rows in Song, Chain, Phrase and Table. |
 | `selection_move_left`, `selection_move_right` | `A+LEFT`, `A+RIGHT` | Move the selection between Song tracks or corresponding effect columns in Phrase and Table. |
 
@@ -188,23 +199,24 @@ tracks in Song or effect slots in Phrase and Table. The Chain's Phrase and
 Transpose columns support vertical movement. Use a binding such as
 `song.selection_move_up` to override a movement shortcut in one view.
 
-START begins at the top of the selection. Song loops only the selected
+R begins at the top of the selection. Song loops only the selected
 tracks and rows. Chain and Phrase loop the selected rows on the current
 track, using complete steps. Empty Song and Chain slots have no playback
 duration. Each track follows its own Chain lengths and groove.
 
 ```xml
-<GROUP action="selection" keys="SELECT+B" />
+<GROUP action="selection" keys="L+B" />
 ```
 
 An explicit `BIND` takes precedence for its action regardless of XML order.
-Set the `selection` group's `keys` to `SELECT` to start or extend a selection
-on release. SELECT must be pressed and released by itself within
+Set the `selection` group's `keys` to `L` to start or extend a selection
+on release. This tap enters selection directly and skips the pending clone
+state in Song, Chain and Phrase. L must be pressed and released by itself within
 `SHORT_PRESS_MS` from `config.xml` (250 ms by default). Holding another button
-at any point during the tap cancels the gesture so SELECT chords still work.
+at any point during the tap cancels the gesture so L chords still work.
 Once the selection covers the full range, another tap clears it and returns
 the cursor to where the selection began.
-The `selection_cancel` shortcut treats A or SELECT alone as a short tap with
+The `selection_cancel` shortcut treats A or L alone as a short tap with
 the same timing. Other keys and chords use their press event.
 When using an older full configuration, remove the individual entries that
 should follow the group. Keep any entries that need a view-specific gesture.
@@ -229,26 +241,26 @@ still apply when gestures overlap.
 | `groove.decrease_sync` | A+DOWN | Decrease the high hex digit |
 | `groove.increase_sync` | A+UP | Increase the high hex digit |
 | `groove.insert` | A alone | Initialize empty step |
-| `groove.phrase` | R+DOWN | Switch to Phrase view |
-| `groove.play_from_start` | R+START | Existing modified Phrase playback action |
+| `groove.phrase` | X+DOWN | Switch to Phrase view |
+| `groove.play_from_start` | X+R | Existing modified Phrase playback action |
 | `groove.down` | DOWN | Next step |
 | `groove.up` | UP | Previous step |
-| `groove.play` | START | Existing Phrase playback action |
+| `groove.play` | R | Existing Phrase playback action |
 
-The XML exclusions preserve the old modifier precedence: B, then A, then R.
+The XML exclusions preserve the old modifier precedence: B, then A, then X.
 Groove steps range from `01` to `FF` ticks. Empty steps display as `--`.
 
 ## Mixer actions
 
 | Action (`mixer.` prefix) | Default | Effect |
 | --- | --- | --- |
-| `mute` | R+B | Toggle current channel's mute |
-| `solo` | R+A, without B | Toggle current channel's solo |
-| `unmute_all` | R+L | Unmute all channels |
-| `previous_view` | R+UP | Return to previous view |
-| `fx` | R+DOWN | Open effects |
-| `table` | R+RIGHT | Open table |
-| `play_from_start` | R+START | Existing modified Song playback action |
+| `mute` | X+B | Toggle current channel's mute |
+| `solo` | X+A, without B | Toggle current channel's solo |
+| `unmute_all` | X+Y | Unmute all channels |
+| `previous_view` | X+UP | Return to previous view |
+| `fx` | X+DOWN | Open effects |
+| `table` | X+RIGHT | Open table |
+| `play_from_start` | X+R | Existing modified Song playback action |
 | `clear` | B+A | Restore volume to FF or turn HPF/LPF/send off |
 | `edit` | A | Enter value-edit handling, including LPF notification |
 | `increase_coarse` | A+UP | Increase send/volume by 16; increase LPF by 10% |
@@ -256,11 +268,11 @@ Groove steps range from `01` to `FF` ticks. Empty steps display as `--`.
 | `increase_fine` | A+RIGHT | Increase send/volume by 1, LPF by 10 Hz; next HPF mode |
 | `decrease_fine` | A+LEFT | Decrease send/volume by 1, LPF by 10 Hz; previous HPF mode |
 | `up`, `down`, `left`, `right` | Corresponding direction | Move row/channel |
-| `play` | START | Existing Song playback action |
-| `selection_play_from_start` | R+START | Modified playback in existing selection state |
-| `selection_play` | START | Playback in existing selection state |
-| `mute_release` | R still held, release event | Toggle mute again when Mute mode is active |
-| `solo_release` | R still held, release event | Toggle solo again when Solo mode is active |
+| `play` | R | Existing Song playback action |
+| `selection_play_from_start` | X+R | Modified playback in existing selection state |
+| `selection_play` | R | Playback in existing selection state |
+| `mute_release` | X still held, release event | Toggle mute again when Mute mode is active |
+| `solo_release` | X still held, release event | Toggle solo again when Solo mode is active |
 
 The XML exclusions reproduce the original priorities. On press, Mixer first
 checks mute, solo, unmute-all, previous-view, FX, table, modified playback, and
@@ -281,17 +293,17 @@ behavior, including displaying the LPF value.
 Mixer press bindings must keep `event="press"`; its two release bindings must
 keep `event="release"`. A different event is rejected rather than silently
 ignored. Mute/Solo modes remain in the view's existing state machine. For the
-default gesture, release B/A while holding R to undo the temporary mute/solo;
-release R first to leave it latched. The release bindings are considered only
+default gesture, release B/A while holding X to undo the temporary mute/solo;
+release X first to leave it latched. The release bindings are considered only
 while the corresponding mode is active. As before, releasing any other button
-while R is held can also trigger that mode's release action.
+while X is held can also trigger that mode's release action.
 
 When changing the modifier for Mute/Solo, edit the press **and** release binding.
-For example, use L+B for Mute with L as the release modifier:
+For example, use Y+B for Mute with Y as the release modifier:
 
 ```xml
-<BIND action="mixer.mute" keys="L+B" exclude="" event="press" />
-<BIND action="mixer.mute_release" keys="L" exclude="" event="release" />
+<BIND action="mixer.mute" keys="Y+B" exclude="" event="press" />
+<BIND action="mixer.mute_release" keys="Y" exclude="" event="release" />
 ```
 
 This changes only Mixer. Mute/Solo controls in other views are not migrated yet.
@@ -300,10 +312,10 @@ This changes only Mixer. Mute/Solo controls in other views are not migrated yet.
 
 | Action (`fx.` prefix) | Default | Effect |
 | --- | --- | --- |
-| `mixer` | R+UP | Return to Mixer |
-| `play_from_start` | R+START, without UP | Existing modified Song playback action |
-| `reset` | B+A, without R | Reset focused parameter to its default |
-| `play` | START, without R/B | Existing Song playback action |
+| `mixer` | X+UP | Return to Mixer |
+| `play_from_start` | X+R, without UP | Existing modified Song playback action |
+| `reset` | B+A, without X | Reset focused parameter to its default |
+| `play` | R, without X/B | Existing Song playback action |
 | `decrease_coarse` | A+DOWN | Decrease focused parameter by 16 |
 | `increase_coarse` | A+UP | Increase focused parameter by 16 |
 | `decrease_fine` | A+LEFT | Decrease focused parameter by 1 |
@@ -324,10 +336,10 @@ on these numeric fields and therefore has no separate binding. Reset restores
 the parameter's default, not necessarily zero.
 
 For example, replace `fx.increase_fine` with this entry to increase the focused
-parameter using L+RIGHT:
+parameter using Y+RIGHT:
 
 ```xml
-<BIND action="fx.increase_fine" keys="L+RIGHT" exclude="R+B+START" event="press" />
+<BIND action="fx.increase_fine" keys="Y+RIGHT" exclude="X+B+R" event="press" />
 ```
 
 ## Table actions
@@ -341,17 +353,17 @@ ignored, as before. Once the selector opens, its own bindings take over.
 | `previous`, `next` | B+LEFT / B+RIGHT | Previous/next table |
 | `previous16`, `next16` | B+DOWN / B+UP | Move back/forward 16 tables |
 | `cut` | B+A | Cut current cell; commands include their parameter |
-| `select` | B+L | Enter selection mode |
+| `select` | B+Y | Enter selection mode |
 | `decrease_coarse`, `increase_coarse` | A+DOWN / A+UP | Open command selector on command columns; decrease/increase selected hexadecimal digit on parameter columns |
 | `decrease_fine`, `increase_fine` | A+LEFT / A+RIGHT | Previous/next command on command columns; select higher/lower hexadecimal digit on parameter columns |
 | `insert` | A alone | Existing last-value insertion action |
-| `paste` | SELECT+A | Paste clipboard and advance cursor by clipboard height |
-| `parent` | R+UP | Return to Phrase or Instrument, depending on Table context |
-| `view_left` | R+LEFT | From Instrument Table to Phrase Table; from Phrase Table to Mixer |
-| `view_right` | R+RIGHT | From Phrase Table to Instrument Table |
-| `play_from_start` | R+START | Existing modified Phrase playback action |
+| `paste` | L+A | Paste clipboard and advance cursor by clipboard height |
+| `parent` | X+UP | Return to Phrase or Instrument, depending on Table context |
+| `view_left` | X+LEFT | From Instrument Table to Phrase Table; from Phrase Table to Mixer |
+| `view_right` | X+RIGHT | From Phrase Table to Instrument Table |
+| `play_from_start` | X+R | Existing modified Phrase playback action |
 | `down`, `up`, `left`, `right` | Direction | Move cursor |
-| `play` | START | Existing Phrase playback action |
+| `play` | R | Existing Phrase playback action |
 
 The `coarse`/`fine` action names follow the other views, but Table's parameter
 editor operates on hexadecimal digits rather than fixed +/-16 and +/-1 values.
@@ -359,17 +371,17 @@ The existing value/command editing routines and clipboard behavior are retained.
 
 | Action (`table.selection_` prefix) | Default | Effect in selection mode |
 | --- | --- | --- |
-| `extend` | B+L | Expand to full row, then full table on the next press |
-| `interpolate` | B+R, without L | Interpolate between endpoints of a single parameter-column selection |
-| `copy` | B, without L/R | Copy selection and return to its origin in normal mode |
-| `cut` | A+L, without B | Cut selection and return to its origin in normal mode |
-| `parent` | R+UP, without A/B | Return to Phrase, preserving the existing behavior in both Table contexts |
-| `play_from_start` | R+START, without A/B | Modified Phrase playback |
-| `down`, `up`, `left`, `right` | Direction, without A/B/L/R | Change selection endpoint |
-| `play` | START, without A/B/L/R | Phrase playback |
+| `extend` | B+Y | Expand to full row, then full table on the next press |
+| `interpolate` | B+X, without Y | Interpolate between endpoints of a single parameter-column selection |
+| `copy` | B, without Y/X | Copy selection and return to its origin in normal mode |
+| `cut` | A+Y, without B | Cut selection and return to its origin in normal mode |
+| `parent` | X+UP, without A/B | Return to Phrase, preserving the existing behavior in both Table contexts |
+| `play_from_start` | X+R, without A/B | Modified Phrase playback |
+| `down`, `up`, `left`, `right` | Direction, without A/B/Y/X | Change selection endpoint |
+| `play` | R, without A/B/Y/X | Phrase playback |
 
 Normal-mode actions execute in the listed order, including multiple matching
-actions. Default exclusions retain the previous B, A, R priority. Selection
+actions. Default exclusions retain the previous B, A, X priority. Selection
 mode is chosen at the start of a press event; entering selection does not also
 extend it on that same event. The selection anchor is initialized on the next
 press, as before. Releases between presses do not change the selection.
@@ -377,7 +389,7 @@ press, as before. Releases between presses do not change the selection.
 In selection mode, `extend`, `interpolate`, `copy`, and `cut` are checked in that
 order and consume the event on the first match. The remaining selection actions
 then follow the listed order. Unlike normal cursor movement, selection movement
-is blocked by L in the default configuration.
+is blocked by Y in the default configuration.
 
 Use the `selection` group to change both the entry and extend gestures, or
 set `table.select` and `table.selection_extend` to override them only in
@@ -396,36 +408,37 @@ except the two explicit Mute/Solo release bindings.
 | `previous_channel`, `next_channel` | B+LEFT / B+RIGHT | Find a populated neighboring channel in Song |
 | `previous_chain`, `next_chain` | B+UP / B+DOWN | Find the previous/next populated Song row in the current channel |
 | `cut` | B+A | Cut current cell |
-| `begin_clone_selection` | B+L | Enter the pending clone/selection state |
-| `mute` | B+R | Toggle current channel mute |
+| `begin_clone_selection` | L | Start selection |
+| `begin_clone` | Y+B | Prepare a clone |
+| `mute` | B+X | Toggle current channel mute |
 | `decrease_coarse`, `increase_coarse` | A+DOWN / A+UP | Change phrase number by 16, or transpose by 12 semitones |
 | `decrease_fine`, `increase_fine` | A+LEFT / A+RIGHT | Change focused value by 1 |
-| `paste` | SELECT+A | Paste clipboard and advance by its height |
+| `paste` | L+A | Paste clipboard and advance by its height |
 | `insert` | A alone | Insert/remember last phrase; arm next-unused insertion on the phrase column |
-| `solo` | A+R, without B | Toggle current channel solo |
-| `song` | R+LEFT | Open Song |
-| `phrase` | R+RIGHT | Open current phrase if the row is populated |
-| `mixer` | R+DOWN | Open Mixer |
-| `play_from_start` | R+START | Existing modified Chain playback action |
-| `unmute_all` | R+L | Unmute all channels |
-| `down`, `up`, `left`, `right` | Direction, without A/B/R/L | Move cursor |
-| `play` | START, without A/B/R/L | Existing Chain playback action |
+| `solo` | A+X, without B | Toggle current channel solo |
+| `song` | X+LEFT | Open Song |
+| `phrase` | X+RIGHT | Open current phrase if the row is populated |
+| `mixer` | X+DOWN | Open Mixer |
+| `play_from_start` | X+R | Existing modified Chain playback action |
+| `unmute_all` | X+Y | Unmute all channels |
+| `down`, `up`, `left`, `right` | Direction, without A/B/X/Y | Move cursor |
+| `play` | R, without A/B/X/Y | Existing Chain playback action |
 
 | Action (`chain.selection_` prefix) | Default | Effect in selection mode |
 | --- | --- | --- |
 | `copy` | B alone | Copy and return to selection origin |
-| `mute` | B+R | Existing channel mute action |
-| `extend` | B+L | Expand to both columns, then all rows |
+| `mute` | B+X | Existing channel mute action |
+| `extend` | B+Y | Expand to both columns, then all rows |
 | `decrease_coarse`, `increase_coarse` | A+DOWN / A+UP | Change selected values by 16 or 12 according to the current column when assigned a separate chord from selection movement |
 | `decrease_fine`, `increase_fine` | A+LEFT / A+RIGHT | Change selected values by 1 when assigned a separate chord from selection movement |
-| `cut` | A+L | Cut selection and return to its origin |
-| `solo` | A+R | Existing channel solo action |
-| `song`, `phrase`, `mixer` | R+LEFT / R+RIGHT / R+DOWN | Same view navigation as normal mode |
-| `play_from_start`, `unmute_all` | R+START / R+L | Modified playback / unmute all |
-| `down`, `up`, `left`, `right` | Direction, without A/B/R | Move selection endpoint; L is allowed here, as before |
-| `play` | START, without A/B/R | Loop the selected Chain rows |
+| `cut` | A+Y | Cut selection and return to its origin |
+| `solo` | A+X | Existing channel solo action |
+| `song`, `phrase`, `mixer` | X+LEFT / X+RIGHT / X+DOWN | Same view navigation as normal mode |
+| `play_from_start`, `unmute_all` | X+R / X+Y | Modified playback / unmute all |
+| `down`, `up`, `left`, `right` | Direction, without A/B/X | Move selection endpoint; Y is allowed here, as before |
+| `play` | R, without A/B/X | Loop the selected Chain rows |
 
-Default exclusions retain B, A, R priority. Within the selected handler,
+Default exclusions retain B, A, X priority. Within the selected handler,
 matching actions run in the table order (not XML order). Overlapping custom
 bindings can therefore perform more than one action. Existing selection and
 mute/solo state transitions are preserved, including their interaction.
@@ -435,20 +448,21 @@ mute/solo state transitions are preserved, including their interaction.
 | Action (`chain.` prefix) | Default | State-specific role |
 | --- | --- | --- |
 | `next_unused` | A alone | After `insert` on the phrase column, allocate the next unused phrase |
-| `clone` | A+L | After `begin_clone_selection`, clone the current phrase |
+| `clone` | A+Y | After `begin_clone`, clone the current phrase |
 | `edit_hold` | A held | Keep phrase-number editing pending until a later normal-mode press without this binding |
-| `mute_release` | R still held, release event | Undo temporary mute when Mute mode is active |
-| `solo_release` | R still held, release event | Undo temporary solo when Solo mode is active |
+| `mute_release` | X still held, release event | Undo temporary mute when Mute mode is active |
+| `solo_release` | X still held, release event | Undo temporary solo when Solo mode is active |
 
 The default next-unused gesture is A, release, A. There is no timing threshold:
 it uses the existing pending-insert state. A subsequent press that does not
 match `next_unused` proceeds through the normal state handling instead.
 
-For cloning, hold L, press B, release B, then press A while L remains held.
-After `begin_clone_selection`, a press that does not match `clone` instead
-enters selection mode and is immediately processed using the selection bindings.
-For example, a direction starts extending a selection, and another L+B expands
-the selection to both columns. Releases alone do not cancel the pending state.
+For cloning, hold Y, press B, release B, then press A while Y remains held.
+Releases alone do not cancel the pending state. With separate gestures, a
+different press returns to normal handling. Older files without `begin_clone`
+retain the combined behavior in Song, Chain and Phrase. A chord configured
+for `begin_clone_selection` arms cloning, and a subsequent non-clone press
+starts selection. A short L tap always enters selection directly.
 Chain does not have Song's deep-clone action.
 
 After `next_unused` or `clone` matches, its configured required buttons are
@@ -468,7 +482,7 @@ press without this condition, not on release. If moving value editing away from
 A, update `edit_hold` to the new editing modifier too.
 
 Mute/Solo release bindings work like their Mixer equivalents: release B/A first
-while R remains held for a temporary action; release R first to latch it. When
+while X remains held for a temporary action; release X first to latch it. When
 moving the modifier, update the normal action, selection action, and corresponding
 release binding. Other views retain their own bindings.
 
@@ -502,7 +516,7 @@ decrements the current character. UP/DOWN switch between the name and buttons.
 LEFT/RIGHT move the text cursor or the button selection.
 
 Inside the on-screen keyboard, `keyboard_*` bindings take over. Arrows select a
-key, A inputs it, B erases, and L/R move the text cursor. START or the on-screen
+key, A inputs it, B erases, and Y/X move the text cursor. R or the on-screen
 OK key returns to the form. Choose Ok on the form to accept the name. Both
 contexts use press events. Direction repeats retain the normal pad repeat rate.
 
@@ -516,8 +530,8 @@ the answer highlighted before that movement.
 The three `message_box.*` press bindings each have a matching `_release`
 entry. The original dialog also responds to keys still held when another key
 is released. Releasing A alone leaves no keys held. To move confirmation to
-SELECT throughout the gesture, set both `message_box.confirm` and
-`message_box.confirm_release` to `keys="SELECT"`, keeping their event types.
+L throughout the gesture, set both `message_box.confirm` and
+`message_box.confirm_release` to `keys="L"`, keeping their event types.
 
 ## Sample import browser
 
@@ -527,9 +541,9 @@ LEFT/RIGHT change the highlighted button. A activates it. A+UP/DOWN move first,
 then perform the highlighted action on the new entry. This can import a file
 when Import is highlighted.
 
-START previews a file or opens a selected folder. START+UP/DOWN browse with
-preview. START+RIGHT imports the selected file. X+LEFT (right shoulder,
-`R+LEFT` in `sample_browser.parent_alt`) and START+LEFT both go up one
+R previews a file or opens a selected folder. R+UP/DOWN browse with
+preview. R+RIGHT imports the selected file. X+LEFT (right shoulder,
+`X+LEFT` in `sample_browser.parent_alt`) and R+LEFT both go up one
 folder like `[..]` and stop at the sample library root.
 The combined actions (for example
 `preview_next`) have their own bindings and work independently of `preview`.
@@ -540,7 +554,7 @@ All entries use press events.
 Use `project.activate` (A) to open Midi Options from Project. The MIDI output
 and CLOCK OUT rows use UP/DOWN for selection and the `project.edit_*` bindings
 (A plus a direction). `record_options.back`
-(R+LEFT) or B returns to Project.
+(X+LEFT) or B returns to Project.
 
 CLOCK OUT is saved with the project. OFF disables synchronization messages,
 CLOCK sends MIDI clock pulses, CLOCK + TRANSPORT also sends Start/Stop, and
@@ -549,20 +563,20 @@ quarter note. New projects inherit the MIDISENDSYNC startup setting.
 
 ## Recording on Linux X64
 
-In Song, `song.record` (B+START) starts capture on an empty slot with playback
+In Song, `song.record` (B+R) starts capture on an empty slot with playback
 stopped and rendering disabled. Record Options opens from Project as a full-page
 view and keeps P highlighted in the navigator. UP/DOWN select Channels,
 Metronome, Metronome volume or Count in. A+LEFT/RIGHT change the selected value;
-B or R+LEFT returns to Project (`record_options.*`). The former `record_options.toggle`
+B or X+LEFT returns to Project (`record_options.*`). The former `record_options.toggle`
 entry is still accepted in older shortcut files but no longer changes a value.
 
 On Linux X64, open Settings from Project and use A+LEFT/RIGHT on Font to cycle
 through Original, Digital, Monster and Pixel. A custom startup font is also
 available in the cycle. The choice applies immediately and is restored from
-`font_selection` beside the executable. B or R+LEFT returns
+`font_selection` beside the executable. B or X+LEFT returns
 to Project. Settings shares these bindings with Record Options.
 
-During count-in, START cancels. During capture, START stops and opens the take
+During count-in, R cancels. During capture, R stops and opens the take
 decision. These are separate bindings (`record.cancel_count_in`, `record.stop`).
 UP/DOWN select save, discard or record again, and A activates the selection.
 A or B closes a recording error. All recording bindings use press events.
@@ -571,13 +585,13 @@ When changing a chord, remove its new required buttons from `exclude`.
 ## Sample editor
 
 The `sample_editor.*` bindings apply inside the waveform editor.
-B alone does nothing; R+LEFT (`sample_editor.back`) or the Exit field returns
+B alone does nothing; X+LEFT (`sample_editor.back`) or the Exit field returns
 to Instrument, asking before discarding unsaved edits.
 B+A (`sample_editor.clear`) clears or resets the focused field, as described
 in [SampleEditor.md](SampleEditor.md). The former `sample_editor.exit` binding
 is ignored when loading older shortcut files.
-START toggles sample preview, and L cycles zoom.
-In Song mode, R+START toggles playback across all song tracks through
+R toggles sample preview, and Y cycles zoom.
+In Song mode, X+R toggles playback across all song tracks through
 `sample_editor.play_song`. UP/DOWN keeps the column between adjacent rows
 and selects the leftmost field when crossing a blank row into another block.
 LEFT/RIGHT steps between individual fields.

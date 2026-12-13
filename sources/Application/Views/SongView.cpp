@@ -749,7 +749,15 @@ void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
     if (mask == EPBM_A_TAP)
         return;
 
-    if (mask == EPBM_SELECT_TAP) {
+    const bool separateClone = keys.IsBound(Shortcuts::SongBeginClone);
+    if (!clipboard_.active_ && viewMode_ != VM_CLONE &&
+        keys.Matches(Shortcuts::SongBeginClone, mask, pressed)) {
+        viewMode_ = VM_CLONE;
+        return;
+    }
+    if (mask == EPBM_SELECT_TAP ||
+        (separateClone && !clipboard_.active_ &&
+         keys.Matches(Shortcuts::SongBeginCloneSelection, mask, pressed))) {
         const Shortcuts::Action action = clipboard_.active_
             ? Shortcuts::SongSelectionExtend
             : Shortcuts::SongBeginCloneSelection;
@@ -820,7 +828,7 @@ void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
     } else if (sequence == Shortcuts::SongDeepClone) {
         deepClonePosition();
         deepCloneChain_ = NO_MORE_CHAIN;
-    } else if (viewMode_ == VM_CLONE) {
+    } else if (viewMode_ == VM_CLONE && !separateClone) {
         viewMode_ = VM_SELECTION;
     }
     if (sequence != Shortcuts::Count)

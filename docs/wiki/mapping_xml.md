@@ -1,5 +1,10 @@
 I realized people are getting confused with the mapping file so I'll try to make it a bit clearer.
 
+Use `/event/l` for L (Select) and `/event/r` for R (Start) in version 2
+shortcuts. The previous destinations `/event/select` and `/event/start`
+still work. The separate Y and X buttons use `/event/y` and `/event/x`.
+
+
 First of all, the mapping file is NOT a replacement for key configuration in the config.xml file. If you want to change the default mapping of keys, use the config.xml (see the wiki for that). The mapping file is intended to augment/add control ON TOP of the existing basic configuration.
 
 # Per-computer profiles
@@ -122,7 +127,7 @@ So now, we create a 'mapping.xml' file to be located at the same level as the lg
 <MAP src="but:0:7" dst="/event/x" />
 <MAP src="but:0:4" dst="/event/y" />
 <MAP src="but:0:6" dst="/event/y" />
-<MAP src="but:0:8" dst="/event/start" />
+<MAP src="but:0:8" dst="/event/r" />
 <MAP src="but:0:9" dst="/tempo/tap" />
 </MAPPINGS>
 ```
@@ -293,7 +298,7 @@ When a CTRL device is selected, you can use your mapping file to add control as 
 <MAP src="midi:all:0:cc:105" dst="/event/down" />
 <MAP src="midi:all:0:cc:106" dst="/event/left" />
 <MAP src="midi:all:0:cc:107" dst="/event/right" />
-<MAP src="midi:all:0:note:0" dst="/event/start" />
+<MAP src="midi:all:0:note:0" dst="/event/r" />
 </MAPPINGS>
 ```
 

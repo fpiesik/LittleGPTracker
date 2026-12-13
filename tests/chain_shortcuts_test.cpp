@@ -1291,11 +1291,20 @@ int main() {
     CheckSongClone(window, data, configured, false);
     CheckSongClone(window, data, configured, true);
     assert(Load(configured, "<SHORTCUTS version='1'>"
+                            "<GROUP action='begin_clone' keys='Y+B'/>"
+                            "<GROUP action='clone' keys='Y+A'/>"
                             "<GROUP action='selection' keys='SELECT'/>"
                             "</SHORTCUTS>"));
     Reset(data);
     {
+        chain[0] = 0;
         TestChain view(window, &data);
+        view.ProcessButtonMask(EPBM_L | EPBM_B, true);
+        assert(view.Mode() == VM_CLONE);
+        view.ProcessButtonMask(EPBM_L, false);
+        view.ProcessButtonMask(EPBM_L | EPBM_A, true);
+        assert(chain[0] != 0 && chain[0] != 0xff);
+        assert(view.Mode() == VM_NORMAL);
         view.ProcessButtonMask(EPBM_SELECT, true);
         assert(view.Mode() == VM_NORMAL);
         view.ProcessButtonMask(0, false);

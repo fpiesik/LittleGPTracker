@@ -11,8 +11,8 @@
         <!-- Y = left shoulder, X = right shoulder. -->
         <MAP src="but:0:3" dst="/event/y" />
         <MAP src="but:0:2" dst="/event/x" />
-        <MAP src="but:0:5" dst="/event/start" />
-        <MAP src="but:0:4" dst="/event/select" />
+        <MAP src="but:0:5" dst="/event/r" />
+        <MAP src="but:0:4" dst="/event/l" />
 
         <!-- Logitech F710 in XInput mode (switch X), joystick 1 after the uConsole.
              Connect before starting LGPT. Device numbers depend on startup order. -->
@@ -30,8 +30,8 @@
         <!-- LB / RB, Start / Back. -->
         <MAP src="but:1:2" dst="/event/y" />
         <MAP src="but:1:3" dst="/event/x" />
-        <MAP src="but:1:5" dst="/event/start" />
-        <MAP src="but:1:4" dst="/event/select" />
+        <MAP src="but:1:5" dst="/event/r" />
+        <MAP src="but:1:4" dst="/event/l" />
     </PROFILE>
 
     <PROFILE name="rpiStudio">
@@ -48,9 +48,9 @@
 
         <MAP src="but:0:1" dst="/event/a" />
         <MAP src="but:0:0" dst="/event/b" />
-        <MAP src="but:0:7" dst="/event/y" />
+        <MAP src="but:0:2" dst="/event/y" />
         <MAP src="but:0:3" dst="/event/x" />
-        <MAP src="but:0:2" dst="/event/start" />
-        <MAP src="but:0:6" dst="/event/select" />
+        <MAP src="but:0:7" dst="/event/r" />
+        <MAP src="but:0:6" dst="/event/l" />
     </PROFILE>
 </MAPPINGS>

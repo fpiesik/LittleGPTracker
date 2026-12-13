@@ -749,7 +749,15 @@ void PhraseView::ProcessButtonMask(unsigned short mask, bool pressed) {
     if (mask == EPBM_A_TAP)
         return;
 
-    if (mask == EPBM_SELECT_TAP) {
+    const bool separateClone = keys.IsBound(Shortcuts::PhraseBeginClone);
+    if (!clipboard_.active_ && viewMode_ != VM_CLONE &&
+        keys.Matches(Shortcuts::PhraseBeginClone, mask, pressed)) {
+        viewMode_ = VM_CLONE;
+        return;
+    }
+    if (mask == EPBM_SELECT_TAP ||
+        (separateClone && !clipboard_.active_ &&
+         keys.Matches(Shortcuts::PhraseBeginCloneSelection, mask, pressed))) {
         const Shortcuts::Action action = clipboard_.active_
             ? Shortcuts::PhraseSelectionExtend
             : Shortcuts::PhraseBeginCloneSelection;
@@ -825,7 +833,7 @@ void PhraseView::ProcessButtonMask(unsigned short mask, bool pressed) {
                 }
             }
             mask = keys.RemainingButtons(action, mask);
-        } else if (clone) {
+        } else if (clone && !separateClone) {
             viewMode_ = VM_SELECTION;
         }
     }

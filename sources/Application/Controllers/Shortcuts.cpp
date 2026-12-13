@@ -409,9 +409,13 @@ const DefaultBinding defaults[] = {
     {"chain.selection_cancel", "A", "", true},
     {"phrase.selection_cancel", "A", "", true},
     {"table.selection_cancel", "A", "", true},
+    // Empty bindings retain the combined clone/selection gesture in old files.
+    {"song.begin_clone", "", "", true},
+    {"chain.begin_clone", "", "", true},
+    {"phrase.begin_clone", "", "", true},
 };
-const char *buttons[] = {"LEFT", "DOWN", "RIGHT", "UP",    "L",
-                         "B",    "A",    "R",     "START", "SELECT"};
+const char *buttons[] = {"LEFT", "DOWN", "RIGHT", "UP",    "Y",
+                         "B",    "A",    "X",     "R",     "L"};
 const unsigned short allButtons =
     (1 << (sizeof(buttons) / sizeof(*buttons))) - 1;
 
@@ -427,13 +431,21 @@ enum Group {
     SelectionMoveUp,
     SelectionMoveDown,
     SelectionCancel,
+    Clone,
+    BeginClone,
+    Play,
+    PlayFromStart,
+    Stop,
+    PlaySong,
     GroupCount
 };
 const char *const groupNames[GroupCount] = {
     "selection",           "selection_copy",        "selection_cut",
     "selection_paste",     "selection_interpolate", "selection_play",
     "selection_move_left", "selection_move_right",  "selection_move_up",
-    "selection_move_down", "selection_cancel"};
+    "selection_move_down", "selection_cancel",      "clone",
+    "begin_clone",         "play",                  "play_from_start",
+    "stop",                "play_song"};
 const struct GroupMember {
     Group group;
     Shortcuts::Action action;
@@ -460,6 +472,8 @@ const struct GroupMember {
     {SelectionPaste, Shortcuts::PhrasePaste},
     {SelectionInterpolate, Shortcuts::TableSelectionInterpolate},
     {SelectionInterpolate, Shortcuts::PhraseSelectionInterpolate},
+    {SelectionPlay, Shortcuts::MixerSelectionPlay},
+    {SelectionPlay, Shortcuts::TableSelectionPlay},
     {SelectionPlay, Shortcuts::SongSelectionPlay},
     {SelectionPlay, Shortcuts::ChainSelectionPlay},
     {SelectionPlay, Shortcuts::PhraseSelectionPlay},
@@ -483,6 +497,36 @@ const struct GroupMember {
     {SelectionCancel, Shortcuts::ChainSelectionCancel},
     {SelectionCancel, Shortcuts::PhraseSelectionCancel},
     {SelectionCancel, Shortcuts::TableSelectionCancel},
+    {Play, Shortcuts::GroovePlay},
+    {Play, Shortcuts::MixerPlay},
+    {Play, Shortcuts::FxPlay},
+    {Play, Shortcuts::TablePlay},
+    {Play, Shortcuts::ChainPlay},
+    {Play, Shortcuts::InstrumentPlay},
+    {Play, Shortcuts::ProjectPlay},
+    {Play, Shortcuts::SongPlay},
+    {Play, Shortcuts::PhrasePlay},
+    {PlayFromStart, Shortcuts::GroovePlayFromStart},
+    {PlayFromStart, Shortcuts::MixerPlayFromStart},
+    {PlayFromStart, Shortcuts::FxPlayFromStart},
+    {PlayFromStart, Shortcuts::TablePlayFromStart},
+    {PlayFromStart, Shortcuts::ChainPlayFromStart},
+    {PlayFromStart, Shortcuts::InstrumentPlayFromStart},
+    {Stop, Shortcuts::SongStop},
+    {Stop, Shortcuts::SongSelectionStop},
+    {PlaySong, Shortcuts::PhrasePlaySong},
+    {PlaySong, Shortcuts::PhraseSelectionPlaySong},
+    {PlaySong, Shortcuts::EditorPlaySong},
+    {BeginClone, Shortcuts::SongBeginClone},
+    {BeginClone, Shortcuts::ChainBeginClone},
+    {BeginClone, Shortcuts::PhraseBeginClone},
+    {BeginClone, Shortcuts::InstrumentBeginClone},
+    {Clone, Shortcuts::ChainClone},
+    {Clone, Shortcuts::SongClone},
+    {Clone, Shortcuts::SongDeepClone},
+    {Clone, Shortcuts::PhraseCloneInstrument},
+    {Clone, Shortcuts::PhraseCloneTable},
+    {Clone, Shortcuts::InstrumentCloneTable},
 };
 
 unsigned short SelectionCancelMask(int action, unsigned short buttons) {
@@ -496,7 +540,7 @@ unsigned short SelectionCancelMask(int action, unsigned short buttons) {
     return buttons;
 }
 
-bool ParseMask(const char *text, unsigned short &mask) {
+bool ParseMask(const char *text, unsigned short &mask, bool legacy) {
     mask = 0;
     if (!text)
         return false;
@@ -508,6 +552,14 @@ bool ParseMask(const char *text, unsigned short &mask) {
         size_t end = value.find('+', start);
         std::string token =
             value.substr(start, end == std::string::npos ? end : end - start);
+        if (legacy && token == "L")
+            token = "Y";
+        else if (legacy && token == "R")
+            token = "X";
+        else if (token == "SELECT")
+            token = "L";
+        else if (token == "START")
+            token = "R";
         unsigned short bit = 0;
         for (int i = 0; i < 10; ++i)
             if (token == buttons[i])
@@ -525,9 +577,9 @@ bool ParseMask(const char *text, unsigned short &mask) {
 
 Shortcuts::Shortcuts() {
     for (int i = 0; i < Count; ++i) {
-        ParseMask(defaults[i].required, bindings_[i].required);
+        ParseMask(defaults[i].required, bindings_[i].required, true);
         bindings_[i].required = SelectionCancelMask(i, bindings_[i].required);
-        ParseMask(defaults[i].forbidden, bindings_[i].forbidden);
+        ParseMask(defaults[i].forbidden, bindings_[i].forbidden, true);
         bindings_[i].pressed = defaults[i].pressed;
     }
 }
@@ -553,10 +605,11 @@ Shortcuts &Shortcuts::Get() {
 
 bool Shortcuts::Load(const TiXmlElement *root, std::string &error) {
     error.clear();
-    if (!root || std::string(root->Value()) != "SHORTCUTS" ||
-        !root->Attribute("version") ||
-        std::string(root->Attribute("version")) != "1") {
-        error = "Expected SHORTCUTS version=1";
+    const char *version = root ? root->Attribute("version") : 0;
+    const bool legacy = version && !std::strcmp(version, "1");
+    if (!version || std::strcmp(root->Value(), "SHORTCUTS") ||
+        (!legacy && std::strcmp(version, "2"))) {
+        error = "Expected SHORTCUTS version=1 or 2";
         return false;
     }
     Shortcuts candidate;
@@ -587,7 +640,7 @@ bool Shortcuts::Load(const TiXmlElement *root, std::string &error) {
                     return false;
                 }
             }
-            if (!ParseMask(element->Attribute("keys"), groupKeys[group]) ||
+            if (!ParseMask(element->Attribute("keys"), groupKeys[group], legacy) ||
                 !groupKeys[group] || element->FirstChildElement()) {
                 error = std::string("Invalid shortcut group: ") + action;
                 return false;
@@ -625,9 +678,9 @@ bool Shortcuts::Load(const TiXmlElement *root, std::string &error) {
         Binding &binding = candidate.bindings_[index];
         const char *exclude = element->Attribute("exclude");
         const char *event = element->Attribute("event");
-        if (!ParseMask(element->Attribute("keys"), binding.required) ||
+        if (!ParseMask(element->Attribute("keys"), binding.required, legacy) ||
             !binding.required ||
-            !ParseMask(exclude ? exclude : "", binding.forbidden) ||
+            !ParseMask(exclude ? exclude : "", binding.forbidden, legacy) ||
             (binding.required & binding.forbidden) || !event ||
             (std::string(event) != "press" &&
              std::string(event) != "release") ||
@@ -668,7 +721,7 @@ bool Shortcuts::Matches(Action action, unsigned short held,
     if (action < 0 || action >= Count)
         return false;
     const Binding &binding = bindings_[action];
-    return pressed == binding.pressed &&
+    return binding.required && pressed == binding.pressed &&
            (held & binding.required) == binding.required &&
            !(held & binding.forbidden);
 }
@@ -684,7 +737,7 @@ std::string Shortcuts::KeyNames(Action action) const {
     if (bindings_[action].required == EPBM_A_TAP)
         return "A";
     if (bindings_[action].required == EPBM_SELECT_TAP)
-        return "SELECT";
+        return "L";
     std::string result;
     for (int i = 0; i < 10; ++i) {
         if (bindings_[action].required & (1 << i)) {

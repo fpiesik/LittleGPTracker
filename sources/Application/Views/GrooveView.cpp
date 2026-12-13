@@ -94,7 +94,9 @@ void GrooveView::ProcessButtonMask(unsigned short mask, bool pressed) {
         SetChanged();
         NotifyObservers(&ve);
     }
-    if (shortcuts.Matches(Shortcuts::GroovePlayFromStart, mask, pressed)) {
+    const bool fromStart =
+        shortcuts.Matches(Shortcuts::GroovePlayFromStart, mask, pressed);
+    if (fromStart) {
         player->OnStartButton(PM_PHRASE, viewData_->songX_, true,
                               viewData_->chainRow_);
     }
@@ -104,7 +106,7 @@ void GrooveView::ProcessButtonMask(unsigned short mask, bool pressed) {
     if (shortcuts.Matches(Shortcuts::GrooveUp, mask, pressed)) {
         updateCursor(-1);
     }
-    if (shortcuts.Matches(Shortcuts::GroovePlay, mask, pressed)) {
+    if (!fromStart && shortcuts.Matches(Shortcuts::GroovePlay, mask, pressed)) {
         player->OnStartButton(PM_PHRASE, viewData_->songX_, false,
                               viewData_->chainRow_);
     }

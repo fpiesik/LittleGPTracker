@@ -380,6 +380,9 @@ class Shortcuts {
         ChainSelectionCancel,
         PhraseSelectionCancel,
         TableSelectionCancel,
+        SongBeginClone,
+        ChainBeginClone,
+        PhraseBeginClone,
         Count
     };
     Shortcuts();
@@ -387,6 +390,7 @@ class Shortcuts {
     // Transactional: invalid input leaves the previous configuration intact.
     bool Load(const TiXmlElement *root, std::string &error);
     std::string KeyNames(Action action) const;
+    bool IsBound(Action action) const { return bindings_[action].required != 0; }
     bool Matches(Action action, unsigned short held, bool pressed) const;
 
     // Remove a matched gesture's required buttons before processing residual
