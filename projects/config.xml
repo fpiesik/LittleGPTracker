@@ -1,5 +1,5 @@
 <CONFIG>
-    <MAPPING_PROFILE value="uconsole" /> <!-- selects a profile from mapping.xml -->
+    <MAPPING_PROFILE value="rpiStudio" /> <!-- selects a profile from mapping.xml -->
     <RECORD_LATENCY_MS value="AUTO" /> <!-- input/output latency; replace AUTO with measured milliseconds -->
     <SHORT_PRESS_MS value="250" /> <!-- maximum short press duration in milliseconds -->
     <WIDESCREEN value="YES" />
@@ -7,7 +7,7 @@
     <DUMPEVENT value="YES"/>
     <AUTO_LOAD_LAST value="YES"/> <!-- change to disable auto loading -->
     <SCREENMULT value="4"/> <!-- increase screen size -->
-    <SAMPLELIB value="/home/frank/Samples/" />
+    <SAMPLELIB value="/media/frank/Samples" />
     <ROOTFOLDER value="/home/frank/p12Songs/" /> <!-- song/project directory -->
     <KEY_UP value="key:0:up" />
     <KEY_DOWN value="key:0:down" />
