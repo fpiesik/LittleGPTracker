@@ -12,16 +12,16 @@
     <GROUP action="begin_clone" keys="Y+B" />
     <GROUP action="clone" keys="Y+A" />
     <GROUP action="selection" keys="L" />
-    <GROUP action="selection_cancel" keys="A" />
+    <GROUP action="selection_cancel" keys="B" />
     <GROUP action="selection_copy" keys="B+L" />
     <GROUP action="selection_cut" keys="A+B" />
     <GROUP action="selection_paste" keys="L+A" />
     <GROUP action="selection_interpolate" keys="B+X" />
     <GROUP action="selection_play" keys="R" />
-    <GROUP action="selection_move_left" keys="A+LEFT" />
-    <GROUP action="selection_move_right" keys="A+RIGHT" />
-    <GROUP action="selection_move_up" keys="A+UP" />
-    <GROUP action="selection_move_down" keys="A+DOWN" />
+    <GROUP action="selection_move_left" keys="B+LEFT" />
+    <GROUP action="selection_move_right" keys="B+RIGHT" />
+    <GROUP action="selection_move_up" keys="B+UP" />
+    <GROUP action="selection_move_down" keys="B+DOWN" />
     <BIND action="groove.previous" keys="B+LEFT" exclude="" event="press" />
     <BIND action="groove.next" keys="B+RIGHT" exclude="" event="press" />
     <BIND action="groove.previous_16" keys="B+DOWN" exclude="" event="press" />

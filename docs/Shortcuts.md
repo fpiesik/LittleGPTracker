@@ -536,7 +536,8 @@ L throughout the gesture, set both `message_box.confirm` and
 ## Sample import browser
 
 The `sample_browser.*` entries control the file list and Listen, Import and Exit.
-UP/DOWN move one entry and stop the preview. B+UP/DOWN move by 15 entries.
+UP/DOWN move one entry and stop the preview. B+UP/DOWN move by one
+page in the full-screen browser. The last row holds the three actions.
 LEFT/RIGHT change the highlighted button. A activates it. A+UP/DOWN move first,
 then perform the highlighted action on the new entry. This can import a file
 when Import is highlighted.

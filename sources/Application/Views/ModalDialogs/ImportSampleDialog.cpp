@@ -1,113 +1,88 @@
 #include "ImportSampleDialog.h"
+#include "Application/AppWindow.h"
 #include "Application/Controllers/Shortcuts.h"
 #include "Application/Instruments/SampleInstrument.h"
 #include "Application/Instruments/SamplePool.h"
 #include "Application/Views/ModalDialogs/MessageBox.h"
-
-#define LIST_SIZE 15
-#define LIST_WIDTH 28
+#include <algorithm>
 
 bool ImportSampleDialog::initStatic_=false ;
 Path ImportSampleDialog::sampleLib_("") ;
 Path ImportSampleDialog::currentPath_("") ;
 
-static const char *buttonText[3]= {
-	"Listen",
-	"Import",
-	"Exit"	
-} ;
+static const char *buttonText[3] = {"Listen", "Import", "Exit"};
 
-ImportSampleDialog::ImportSampleDialog(View &view):ModalView(view) {
-	if (!initStatic_) {
-		const char *slpath=SamplePool::GetInstance()->GetSampleLib() ;
-		sampleLib_=Path(slpath) ;
-		currentPath_=Path(slpath) ;
-		initStatic_=true ;
-	}
-	selected_=0 ;
-} ;
+ImportSampleDialog::ImportSampleDialog(View &view) : ModalView(view) {
+    if (!initStatic_) {
+        const char *slpath = SamplePool::GetInstance()->GetSampleLib();
+        sampleLib_ = Path(slpath);
+        currentPath_ = Path(slpath);
+        initStatic_ = true;
+    }
+    const GUIRect screen = w_.GetRect();
+    const bool large = view.UsesLargeText();
+    columns_ = large ? int(largeTextColumns_)
+                     : std::min(int(AppWindow::SCREEN_COLUMNS),
+                                screen.Width() / AppWindow::GetCharWidth());
+    const int rows =
+        large ? int(largeTextRows_)
+              : std::min(int(AppWindow::SCREEN_ROWS),
+                         screen.Height() / AppWindow::GetCharHeight());
+    listSize_ = rows - 1;
+    selected_ = 0;
+};
 
-ImportSampleDialog::~ImportSampleDialog() {
-} ;
+ImportSampleDialog::~ImportSampleDialog(){};
 
 void ImportSampleDialog::DrawView() {
-
-    SetWindow(LIST_WIDTH, LIST_SIZE + 3);
-
+    Clear();
     GUITextProperties props;
 
-    // Draw title
+    if (currentSample_ < topIndex_)
+        topIndex_ = currentSample_;
+    if (currentSample_ >= topIndex_ + listSize_)
+        topIndex_ = currentSample_ - listSize_ + 1;
 
-    //	char title[40] ;
+    IteratorPtr<Path> it(sampleList_.GetIterator());
+    int index = 0;
+    for (it->Begin(); !it->IsDone() && index < topIndex_ + listSize_;
+         it->Next(), ++index) {
+        if (index < topIndex_)
+            continue;
+        Path &entry = it->CurrentItem();
+        const bool selected = index == currentSample_;
+        SetColor(selected ? CD_CURSOR : CD_NORMAL);
+        props.invert_ = selected || entry.Matches("*.sf2");
+        std::string name = entry.GetName();
+        if (entry.IsDirectory())
+            name = "[" + name.substr(0, columns_ - 2) + "]";
+        else if (name.size() > size_t(columns_))
+            name.resize(columns_);
+        DrawString(0, index - topIndex_, name.c_str(), props);
+    }
 
-    SetColor(CD_NORMAL);
-
-    //	sprintf(title,"Sample Import from %s",currentPath_.GetName()) ;
-    //	w_.DrawString(title,pos,props) ;
-
-    // Draw samples
-
-    int x = 1;
-    int y=1 ;
-
-	if (currentSample_<topIndex_) {
-		topIndex_=currentSample_ ;
-	} ;
-	if (currentSample_>=topIndex_+LIST_SIZE) {
-		topIndex_=currentSample_ ;
-	} ;
-
-	IteratorPtr<Path> it(sampleList_.GetIterator()) ;
-	int count=0 ;
-	char buffer[256] ;
-	for(it->Begin();!it->IsDone();it->Next()) {
-		if ((count>=topIndex_)&&(count<topIndex_+LIST_SIZE)) {
-			Path &current=it->CurrentItem() ;
-			const std::string p=current.GetName() ;
-
-			if (count==currentSample_) {
-                SetColor(CD_CURSOR);
-                props.invert_=true ;
-			} else {
-				SetColor(CD_NORMAL) ;
-                props.invert_ = current.Matches("*.sf2");
-            }
-			if (!current.IsDirectory()) {
-				strcpy(buffer,p.c_str()) ;
-			} else {
-				buffer[0]='[' ;
-				strcpy(buffer+1,p.c_str()) ;
-				strcat(buffer,"]") ;
-			}
-			buffer[LIST_WIDTH-1]=0 ;
-			DrawString(x,y,buffer,props) ;
-			y+=1 ;
-		}
-		count++ ;
-	} ;
-
-	y=LIST_SIZE+2 ;
-	int offset=LIST_WIDTH/4 ;
-
-	SetColor(CD_NORMAL) ;
-
-	for (int i=0;i<3;i++) {
-		const char *text=buttonText[i] ;
-		x=offset*(i+1)-strlen(text)/2 ;
-		props.invert_=(i==selected_)?true:false ;
+    for (int i = 0; i < 3; ++i) {
+        const char *text = buttonText[i];
+        const int x = columns_ * (i + 1) / 4 - strlen(text) / 2;
+        props.invert_ = i == selected_;
         SetColor(props.invert_ ? CD_CURSOR : CD_NORMAL);
-        DrawString(x,y,text,props) ;
-	}	
-} ;
+        DrawString(x, listSize_, text, props);
+    }
+}
 
 void ImportSampleDialog::warpToNextSample(int direction) {
 
-	currentSample_+=direction ;
-	int size=sampleList_.Size() ;
-	if (currentSample_ < 0) currentSample_ = 0;
-	if (currentSample_ >= size) currentSample_ = size - 1;
-	endPreview();
-	isDirty_=true ;
+    const int size = sampleList_.Size();
+    if (direction == listSize_ || direction == -listSize_)
+        topIndex_ =
+            std::max(0, std::min(topIndex_ + direction, size - listSize_));
+    currentSample_ += direction;
+    if (currentSample_ < 0)
+        currentSample_ = 0;
+    if (currentSample_ >= size)
+        currentSample_ = size - 1;
+    endPreview();
+    isDirty_ = true;
 }
 
 void ImportSampleDialog::OnPlayerUpdate(PlayerEventType ,unsigned int currentTick) {
@@ -167,9 +142,9 @@ void ImportSampleDialog::ProcessButtonMask(unsigned short mask, bool pressed) {
     bool pageDown = s.Matches(Shortcuts::SampleBrowserPageDown, mask, pressed);
     if (pageUp || pageDown) {
         if (pageUp)
-            warpToNextSample(-LIST_SIZE);
+            warpToNextSample(-listSize_);
         if (pageDown)
-            warpToNextSample(LIST_SIZE);
+            warpToNextSample(listSize_);
         return;
     }
 

@@ -27,6 +27,8 @@ private:
 	bool isSampleLibRoot();
     void enterFolder(Path &entry);
     T_SimpleList<Path> sampleList_ ;
+    int columns_;
+    int listSize_;
 	int currentSample_ ;
 	int topIndex_ ;
 	int toInstr_ ;

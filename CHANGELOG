@@ -1,4 +1,5 @@
 Unreleased
+    Show longer names and more entries in the full-screen sample browser.
     Use the same cursor color and top pixel row across views and dialogs.
     Group stop and play_song shortcuts and include Mixer and Table in selection_play.
     Group play and play_from_start shortcuts across views.
