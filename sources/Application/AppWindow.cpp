@@ -81,6 +81,36 @@ void AppWindow::defineColor(const char *colorName, GUIColor &color) {
     }
 }
 
+static unsigned gestureTime(const char *key, unsigned fallback) {
+    const char *text = Config::GetInstance()->GetValue(key);
+    if (!text)
+        return fallback;
+    char *end = 0;
+    long ms = std::strtol(text, &end, 10);
+    return end != text && !*end && ms >= 1 && ms <= 2000 ? ms : fallback;
+}
+
+// Wake the event loop even when playback is stopped. The timer never touches
+// the view or gesture state. Obsolete wakeups simply poll the current deadline.
+static Uint32 SDLCALL wakeGesture(Uint32, void *) {
+    SDL_Event event = {};
+    event.type = SDL_USEREVENT;
+    GUIEvent *idle = new GUIEvent(0, ET_IDLE);
+    event.user.data1 = idle;
+#ifdef SDL2
+    if (SDL_PushEvent(&event) != 1)
+#else
+    if (SDL_PushEvent(&event) < 0)
+#endif
+        delete idle;
+    return 0;
+}
+
+void AppWindow::dispatchGesture(unsigned short mask) {
+    if (mask && _currentView && _currentView->InputTarget() == gestureTarget_)
+        _currentView->ProcessButton(mask, true);
+}
+
 AppWindow::AppWindow(I_GUIWindowImp &imp) : GUIWindow(imp) {
     Shortcuts::Get(); // Load editable bindings once, before opening any views.
 
@@ -114,16 +144,10 @@ AppWindow::AppWindow(I_GUIWindowImp &imp) : GUIWindow(imp) {
     _lastA = 0;
     _lastB = 0;
     _mask = 0;
-    tapButton_ = 0;
-    tapPressedAt_ = 0;
-    shortPressMs_ = 250;
-    const char *tapMs = Config::GetInstance()->GetValue("SHORT_PRESS_MS");
-    if (tapMs) {
-        char *end = 0;
-        const long value = std::strtol(tapMs, &end, 10);
-        if (end != tapMs && *end == 0 && value >= 1 && value <= 2000)
-            shortPressMs_ = static_cast<Uint32>(value);
-    }
+    gestureTarget_ = 0;
+    gesture_ = ButtonGesture(gestureTime("SHORT_PRESS_MS", 250),
+                             gestureTime("LONG_PRESS_MS", 500),
+                             gestureTime("MULTI_PRESS_MS", 250));
     colorIndex_ = CD_NORMAL;
 
     EventDispatcher *ed = EventDispatcher::GetInstance();
@@ -664,35 +688,49 @@ bool AppWindow::onEvent(GUIEvent &event) {
 
     switch (event.GetType()) {
 
+    case ET_IDLE:
     case ET_PADBUTTONDOWN:
+    case ET_PADBUTTONUP: {
+        const Uint32 now = SDL_GetTicks();
+        View *target = _currentView ? _currentView->InputTarget() : 0;
+        if (gestureTarget_ != target)
+            gesture_.Reset();
+        dispatchGesture(
+            gesture_.Poll(now, event.GetType() == ET_PADBUTTONDOWN ? v : 0));
+        if (event.GetType() == ET_IDLE)
+            break;
 
-        if (!_mask && (v == EPBM_SELECT || v == EPBM_A)) {
-            tapButton_ = v;
-            tapPressedAt_ = SDL_GetTicks();
-        } else if (v != tapButton_) {
-            tapButton_ = 0;
+        if (event.GetType() == ET_PADBUTTONDOWN) {
+            const bool repeat = (_mask & v) != 0;
+            _mask |= v;
+            if (!repeat && target && _currentView &&
+                _currentView->InputTarget() == target) {
+                gestureTarget_ = target;
+                gesture_.Down(_mask,
+                              Shortcuts::Get().Events(target->ShortcutContext(),
+                                                      target->Selecting(),
+                                                      _mask, target),
+                              now);
+            }
+            if (_currentView)
+                _currentView->ProcessButton(_mask, true);
+            if (repeat)
+                break;
+        } else {
+            if (!(_mask & v))
+                break;
+            _mask &= ~v;
+            if (_currentView)
+                _currentView->ProcessButton(_mask, false);
+            dispatchGesture(gesture_.ReleaseMask());
+            dispatchGesture(gesture_.Up(now));
         }
-        _mask |= v;
-        if (_currentView)
-            _currentView->ProcessButton(_mask, true);
+        if (!_currentView || _currentView->InputTarget() != gestureTarget_)
+            gesture_.Reset();
+        if (gesture_.Delay())
+            SDL_AddTimer(gesture_.Delay(), wakeGesture, 0);
         break;
-
-    case ET_PADBUTTONUP:
-
-        _mask &= (0xFFFF - v);
-        if (_currentView)
-            _currentView->ProcessButton(_mask, false);
-        if (v == tapButton_) {
-            const bool tap =
-                !_mask && SDL_GetTicks() - tapPressedAt_ <= shortPressMs_;
-            tapButton_ = 0;
-            if (tap && _currentView &&
-                (_currentView == _songView || _currentView == _chainView ||
-                 _currentView == _phraseView || _currentView == _tableView))
-                _currentView->ProcessButton(
-                    v == EPBM_A ? EPBM_A_TAP : EPBM_SELECT_TAP, true);
-        }
-        break;
+    }
 
     case ET_SYSQUIT:
         _shouldQuit = true;
@@ -763,6 +801,7 @@ void AppWindow::Update(Observable &o, I_ObservableData *d) {
     switch (ve->GetType()) {
 
     case VET_SWITCH_VIEW: {
+        gesture_.Reset();
         ViewType *vt = (ViewType *)ve->GetData();
         if (_currentView) {
             _currentView->LooseFocus();

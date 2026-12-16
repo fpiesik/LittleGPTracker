@@ -127,9 +127,9 @@ class AppWindow : public GUIWindow, I_Observer, Status {
     bool _loadAfterResume;
     bool _shouldQuit;
     unsigned short _mask;
-    unsigned short tapButton_;
-    Uint32 tapPressedAt_;
-    Uint32 shortPressMs_;
+    ButtonGesture gesture_;
+    View *gestureTarget_;
+    void dispatchGesture(unsigned short mask);
     unsigned long _lastA;
     unsigned long _lastB;
     char _statusLine[80];

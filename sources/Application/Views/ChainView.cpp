@@ -379,8 +379,6 @@ void ChainView::ProcessButtonMask(unsigned short mask, bool pressed) {
                      selection.Top() - viewData_->chainRow_);
         return;
     }
-    if (mask == EPBM_A_TAP)
-        return;
 
     const bool separateClone = shortcuts.IsBound(Shortcuts::ChainBeginClone);
     if (!clipboard_.active_ && viewMode_ != VM_CLONE &&
@@ -388,14 +386,12 @@ void ChainView::ProcessButtonMask(unsigned short mask, bool pressed) {
         viewMode_ = VM_CLONE;
         return;
     }
-    if (mask == EPBM_SELECT_TAP ||
-        (separateClone && !clipboard_.active_ &&
-         shortcuts.Matches(Shortcuts::ChainBeginCloneSelection, mask, pressed))) {
-        const Shortcuts::Action action = clipboard_.active_
-            ? Shortcuts::ChainSelectionExtend
-            : Shortcuts::ChainBeginCloneSelection;
-        if (!shortcuts.Matches(action, mask, pressed))
-            return;
+    const Shortcuts::Action selectAction =
+        clipboard_.active_ ? Shortcuts::ChainSelectionExtend
+                           : Shortcuts::ChainBeginCloneSelection;
+    if ((ButtonGesture::Type(mask) != ButtonGesture::Press ||
+         (separateClone && !clipboard_.active_)) &&
+        shortcuts.Matches(selectAction, mask, pressed)) {
         if (clipboard_.active_) {
             extendSelection(true);
             return;
@@ -404,20 +400,31 @@ void ChainView::ProcessButtonMask(unsigned short mask, bool pressed) {
         mask = 0;
     }
 
-    if (!pressed) {
-        if (viewMode_ == VM_MUTEON) {
-            if (shortcuts.Matches(Shortcuts::ChainMuteRelease, mask, pressed)) {
+    if (viewMode_ == VM_MUTEON || viewMode_ == VM_SOLOON) {
+        const Shortcuts::Action undo = viewMode_ == VM_MUTEON
+                                           ? Shortcuts::ChainMuteRelease
+                                           : Shortcuts::ChainSoloRelease;
+        if (shortcuts.Matches(undo, mask, pressed)) {
+            if (viewMode_ == VM_MUTEON)
                 toggleMute();
-            }
-        };
-        if (viewMode_ == VM_SOLOON &&
-            shortcuts.Matches(Shortcuts::ChainSoloRelease, mask, pressed)) {
-            switchSoloMode();
+            else
+                switchSoloMode();
+            return;
         }
+        if (pressed && shortcuts.WaitingFor(undo, mask))
+            return;
+    }
+    if (!pressed)
         return;
-    };
 
-    if (viewMode_ == VM_NEW) {
+    if ((viewMode_ == VM_NEW &&
+         shortcuts.WaitingFor(Shortcuts::ChainNextUnused, mask)) ||
+        (viewMode_ == VM_CLONE &&
+         shortcuts.WaitingFor(Shortcuts::ChainClone, mask)))
+        return;
+    if (viewData_->chainCol_ == 0 && !clipboard_.active_ &&
+        (viewMode_ == VM_NEW ||
+         !shortcuts.RequiresPrefix(Shortcuts::ChainNextUnused))) {
         if (shortcuts.Matches(Shortcuts::ChainNextUnused, mask, pressed)) {
             unsigned short next = viewData_->song_->phrase_->GetNext();
             if (next != NO_MORE_PHRASE) {
@@ -428,11 +435,13 @@ void ChainView::ProcessButtonMask(unsigned short mask, bool pressed) {
         }
     }
 
-    if (viewMode_ == VM_CLONE) {
+    if (!clipboard_.active_ &&
+        (viewMode_ == VM_CLONE ||
+         !shortcuts.RequiresPrefix(Shortcuts::ChainClone))) {
         if (shortcuts.Matches(Shortcuts::ChainClone, mask, pressed)) {
             clonePosition();
             mask = shortcuts.RemainingButtons(Shortcuts::ChainClone, mask);
-        } else if (!separateClone) {
+        } else if (viewMode_ == VM_CLONE && !separateClone) {
             viewMode_ = VM_SELECTION;
         }
     };
@@ -500,7 +509,8 @@ void ChainView::processNormalButtonMask(unsigned short mask) {
     }
     if (shortcuts.Matches(Shortcuts::ChainInsert, mask, true)) {
         pasteLastPhrase();
-        if (viewData_->chainCol_ == 0)
+        if (viewData_->chainCol_ == 0 &&
+            shortcuts.RequiresPrefix(Shortcuts::ChainNextUnused))
             viewMode_ = VM_NEW;
     }
     if (shortcuts.Matches(Shortcuts::ChainSolo, mask, true)) {

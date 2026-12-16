@@ -65,6 +65,71 @@ static bool Load(Shortcuts &s, const char *xml) {
     return s.Load(document.RootElement(), error);
 }
 
+static void CheckGestures(Shortcuts &keys) {
+    typedef ButtonGesture G;
+    assert(Load(keys,
+                "<SHORTCUTS version='3'>"
+                "<GROUP action='selection_cancel' keys='B'/>"
+                "<GROUP action='selection_copy' keys='B' event='double'/>"
+                "<GROUP action='selection_cut' keys='B' event='triple'/>"
+                "<BIND action='table.selection_cut' keys='B' event='long'/>"
+                "<BIND action='groove.clear' keys='B+A' event='release'/>"
+                "</SHORTCUTS>"));
+    const unsigned song = keys.Events("song.", true, EPBM_B);
+    const unsigned table = keys.Events("table.", true, EPBM_B);
+    assert(song == ((1 << G::Short) | (1 << G::Double) | (1 << G::Triple)));
+    assert(table == ((1 << G::Short) | (1 << G::Double) | (1 << G::Long)));
+    assert(!keys.Events("song.", false, EPBM_B));
+    assert(!keys.Matches(Shortcuts::SongSelectionCancel,
+                         G::Encode(EPBM_B | EPBM_LEFT, G::Short), true));
+    G g;
+    g.Down(EPBM_B, table, 0);
+    assert(!g.Poll(499));
+    assert(keys.Matches(Shortcuts::TableSelectionCut, g.Poll(500), true));
+    assert(!g.Poll(550) && !g.Up(600));
+    g.Down(EPBM_B, table, 700);
+    assert(!g.Up(950) && !g.Poll(1199));
+    assert(keys.Matches(Shortcuts::TableSelectionCancel, g.Poll(1200), true));
+    g.Down(EPBM_B, table, 1300);
+    assert(!g.Up(1350));
+    g.Down(EPBM_B, table, 1400);
+    assert(keys.Matches(Shortcuts::TableSelectionCopy, g.Up(1450), true));
+    for (unsigned i = 0; i < 2; ++i) {
+        g.Down(EPBM_B, song, 1500 + i * 100);
+        assert(!g.Up(1550 + i * 100));
+    }
+    G pair = g;
+    assert(keys.Matches(Shortcuts::SongSelectionCopy, pair.Poll(1900), true));
+    g.Down(EPBM_B, song, 1700);
+    assert(keys.Matches(Shortcuts::SongSelectionCut, g.Up(1750), true));
+    assert(!g.Poll(2000));
+    const unsigned chord = EPBM_B | EPBM_A;
+    g.Down(chord, keys.Events("groove.", false, chord), 2100);
+    assert(keys.Matches(Shortcuts::GrooveClear, g.ReleaseMask(), true));
+    assert(!g.Up(3000) && !g.ReleaseMask());
+    g.Down(EPBM_B, table, 3100);
+    assert(!g.Up(3110));
+    g.Reset();
+    assert(!g.Poll(4000));
+    assert(!Load(keys, "<SHORTCUTS version='3'>"
+                       "<GROUP action='play' keys='R' event='tripple'/>"
+                       "</SHORTCUTS>"));
+    assert(Load(keys,
+                "<SHORTCUTS version='3'>"
+                "<GROUP action='selection' keys='Y'/>"
+                "<BIND action='mixer.mute_release' keys='X' event='release'/>"
+                "</SHORTCUTS>"));
+    assert(keys.Matches(Shortcuts::TableSelect, G::Encode(EPBM_L, G::Short),
+                        true));
+    assert(keys.Matches(Shortcuts::MixerMuteRelease,
+                        G::Encode(EPBM_R, G::Release), true));
+    assert(!keys.Matches(Shortcuts::MixerMuteRelease, EPBM_R, false));
+    assert(Load(keys, "<SHORTCUTS version='2'>"
+                      "<GROUP action='selection_cancel' keys='B'/>"
+                      "</SHORTCUTS>"));
+    assert(keys.Matches(Shortcuts::SongSelectionCancel, EPBM_B, true));
+}
+
 static void CheckGroups(Shortcuts &configured, const Shortcuts &defaults) {
     assert(Load(configured, "<SHORTCUTS version='2'>"
                             "<GROUP action='selection' keys='L'/>"
@@ -272,6 +337,32 @@ int main(int argc, char **argv) {
     std::ostringstream xml;
     xml << file.rdbuf();
     assert(Load(configured, xml.str().c_str()));
+    const Shortcuts::Action doubles[] = {
+        Shortcuts::InstrumentImportSample, Shortcuts::InstrumentNewTable,
+        Shortcuts::SongNextUnused,         Shortcuts::ChainNextUnused,
+        Shortcuts::PhraseNextInstrument,   Shortcuts::PhraseNextTable,
+        Shortcuts::EditorAddSlice,         Shortcuts::EditorSetLoopBoundary};
+    for (unsigned i = 0; i < sizeof(doubles) / sizeof(*doubles); ++i) {
+        assert(!configured.RequiresPrefix(doubles[i]));
+        assert(!configured.Matches(doubles[i], EPBM_A, true));
+        assert(configured.Matches(
+            doubles[i], ButtonGesture::Encode(EPBM_A, ButtonGesture::Double),
+            true));
+    }
+    assert(configured.Matches(Shortcuts::EditorTap, EPBM_A_TAP, true));
+    assert(!configured.IsBound(Shortcuts::InstrumentBeginNew));
+    assert(configured.RequiresPrefix(Shortcuts::PhraseCloneTable));
+    assert(configured.RequiresPrefix(Shortcuts::SongDeepClone));
+    assert(configured.Matches(Shortcuts::RecordOptionsBackAlt, EPBM_B, true));
+    assert(configured.Matches(Shortcuts::MixerMuteRelease, EPBM_R, false));
+    assert(!Load(
+        configured,
+        "<SHORTCUTS version='3'>"
+        "<BIND action='song.clone' keys='B' event='short' after='insert'/>"
+        "</SHORTCUTS>"));
+    assert(!Load(configured, "<SHORTCUTS version='3'>"
+                             "<GROUP action='clone' keys='A' after='bad'/>"
+                             "</SHORTCUTS>"));
     for (unsigned mask = 0; mask < 1024; ++mask)
         for (int pressed = 0; pressed < 2; ++pressed) {
             assert(Resolve(defaults, mask, pressed) == Legacy(mask, pressed));
@@ -293,6 +384,7 @@ int main(int argc, char **argv) {
         assert(configured.Matches(Shortcuts::SampleBrowserParentAlt, mask,
                                   true) == back);
     }
+    CheckGestures(configured);
     CheckGroups(configured, defaults);
     // An obsolete exit binding must not discard other custom bindings.
     assert(Load(configured,
@@ -318,7 +410,7 @@ int main(int argc, char **argv) {
     assert(!configured.Matches(Shortcuts::GrooveClear, 32 | 64, true));
     // Invalid edits do not replace any part of the active configuration.
     const char *bad[] = {"<SHORTCUTS/>",
-                         "<SHORTCUTS version='3'/>",
+                         "<SHORTCUTS version='4'/>",
                          "<SHORTCUTS version='1'><BIND action='unknown' "
                          "keys='A' event='press'/></SHORTCUTS>",
                          "<SHORTCUTS version='1'><BIND action='groove.clear' "

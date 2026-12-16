@@ -51,7 +51,7 @@ SoundFont instruments are not supported.
 - On Start or End under **Sel Samp** or **Sel Beat**, double-tap A to add a
   marker at that boundary's frame. The selection stays in place. Existing markers
   and the sample endpoints are not duplicated. Both taps must be short, with
-  releases no more than `SHORT_PRESS_MS` apart, on the same field. Navigation
+  less than `MULTI_PRESS_MS` between release and the next press on the same field. Navigation
   or an A+arrow edit cancels a pending double-tap.
 - **Slice to:** displays the number of parts in hexadecimal (`01`–`FF`).
   A+Left/Right changes it by 1; A+Up/Down changes it by `10` hex (16 decimal).
@@ -178,7 +178,12 @@ without leaving a trail. Resize or toggle fullscreen with the waveform visible.
 Record hardware and OS. Compilation and PCM tests do not establish
 that UI/audio behavior works on a device.
 
-## Short A press duration
+## Editor gestures
+
+In [shortcuts.xml](../projects/shortcuts.xml), change `sample_editor.tap`
+for action fields, `sample_editor.add_slice` for selection boundaries and
+`sample_editor.set_loop_boundary` for Loop Start and End. See
+[button events](Shortcuts.md#button-events) for the available gestures.
 
 `<SHORT_PRESS_MS value="250" />` in `config.xml` is the general short-press setting.
 The sample editor uses it as the maximum A tap duration in milliseconds for

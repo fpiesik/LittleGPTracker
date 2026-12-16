@@ -16,6 +16,7 @@ public:
 	virtual void OnFocus() ;
 
 protected:
+  bool AllowsGesture(Shortcuts::Action action);
   GUIPoint GetAnchor();
   void warpToNext(int offset);
   void onInstrumentChange();

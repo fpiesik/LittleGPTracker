@@ -2,6 +2,7 @@
 #ifndef _VIEW_H_
 #define _VIEW_H_
 
+#include "Application/Controllers/Shortcuts.h"
 #include "Application/Model/Config.h"
 #include "Application/Model/Project.h"
 #include "Application/Player/Player.h"
@@ -31,10 +32,8 @@ enum GUIEventPadButtonMasks {
     EPBM_R = 128,
     EPBM_START = 256,
     EPBM_SELECT = 512,
-    EPBM_DOUBLE_A = 1024,
-    EPBM_DOUBLE_B = 2048,
-    EPBM_SELECT_TAP = 4096,
-    EPBM_A_TAP = 8192
+    EPBM_SELECT_TAP = (ButtonGesture::Short << 10) | EPBM_SELECT,
+    EPBM_A_TAP = (ButtonGesture::Short << 10) | EPBM_A
 };
 
 enum ViewType {
@@ -105,6 +104,10 @@ class View : public Observable {
 
     void Clear();
 
+    View *InputTarget();
+    virtual const char *ShortcutContext() const;
+    virtual bool AllowsGesture(Shortcuts::Action) { return true; }
+    bool Selecting() const { return viewMode_ == VM_SELECTION; }
     void ProcessButton(unsigned short mask, bool pressed);
 
     void Redraw();

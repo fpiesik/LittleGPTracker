@@ -243,9 +243,22 @@ void View::Redraw() {
 
 void View::SetDirty(bool isDirty) { isDirty_ = true; };
 
+View *View::InputTarget() {
+    return modalView_ ? modalView_->InputTarget() : this;
+}
+
+const char *View::ShortcutContext() const {
+    static const char *names[] = {"song.",           "chain.",
+                                  "phrase.",         "project.",
+                                  "instrument.",     "table.",
+                                  "table.",          "groove.",
+                                  "mixer.",          "fx.",
+                                  "sample_editor.",  "midi_options.",
+                                  "record_options.", "record_options."};
+    return hasFocus_ ? names[viewType_] : "none.";
+}
+
 void View::ProcessButton(unsigned short mask, bool pressed) {
-    if (modalView_ && (mask == EPBM_SELECT_TAP || mask == EPBM_A_TAP))
-        return;
     isDirty_ = false;
     if (modalView_) {
         modalView_->ProcessButton(mask, pressed);

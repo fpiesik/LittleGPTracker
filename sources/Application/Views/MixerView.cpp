@@ -90,15 +90,22 @@ void MixerView::unMuteAll() {
 
 void MixerView::ProcessButtonMask(unsigned short mask, bool pressed) {
     const Shortcuts &shortcuts = Shortcuts::Get();
-    if (!pressed) {
-        if (viewMode_ == VM_MUTEON &&
-            shortcuts.Matches(Shortcuts::MixerMuteRelease, mask, pressed))
-            toggleMute();
-        else if (viewMode_ == VM_SOLOON &&
-                 shortcuts.Matches(Shortcuts::MixerSoloRelease, mask, pressed))
-            toggleSolo();
-        return;
+    if (viewMode_ == VM_MUTEON || viewMode_ == VM_SOLOON) {
+        const Shortcuts::Action undo = viewMode_ == VM_MUTEON
+                                           ? Shortcuts::MixerMuteRelease
+                                           : Shortcuts::MixerSoloRelease;
+        if (shortcuts.Matches(undo, mask, pressed)) {
+            if (viewMode_ == VM_MUTEON)
+                toggleMute();
+            else
+                toggleSolo();
+            return;
+        }
+        if (pressed && shortcuts.WaitingFor(undo, mask))
+            return;
     }
+    if (!pressed)
+        return;
 
     if (clipboard_.active_) {
         viewMode_ = VM_SELECTION;

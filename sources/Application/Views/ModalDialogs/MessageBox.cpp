@@ -64,17 +64,14 @@ void MessageBox::OnFocus() {
 } ;
 void MessageBox::ProcessButtonMask(unsigned short mask, bool pressed) {
     const Shortcuts &shortcuts = Shortcuts::Get();
-    if (shortcuts.Matches(pressed ? Shortcuts::MessageBoxConfirm
-                                  : Shortcuts::MessageBoxConfirmRelease,
-                          mask, pressed))
+    if (shortcuts.Matches(Shortcuts::MessageBoxConfirm, mask, pressed) ||
+        shortcuts.Matches(Shortcuts::MessageBoxConfirmRelease, mask, pressed))
         EndModal(button_[selected_]);
-    if (shortcuts.Matches(pressed ? Shortcuts::MessageBoxLeft
-                                  : Shortcuts::MessageBoxLeftRelease,
-                          mask, pressed))
+    if (shortcuts.Matches(Shortcuts::MessageBoxLeft, mask, pressed) ||
+        shortcuts.Matches(Shortcuts::MessageBoxLeftRelease, mask, pressed))
         selected_ = (selected_ + 1) % buttonCount_;
-    if (shortcuts.Matches(pressed ? Shortcuts::MessageBoxRight
-                                  : Shortcuts::MessageBoxRightRelease,
-                          mask, pressed))
+    if (shortcuts.Matches(Shortcuts::MessageBoxRight, mask, pressed) ||
+        shortcuts.Matches(Shortcuts::MessageBoxRightRelease, mask, pressed))
         selected_ = (selected_ + buttonCount_ - 1) % buttonCount_;
     isDirty_ = true;
 }

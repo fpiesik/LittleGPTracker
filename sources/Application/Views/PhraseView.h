@@ -17,6 +17,7 @@ class PhraseView : public View {
     virtual void DrawView();
     virtual void OnPlayerUpdate(PlayerEventType, unsigned int tick = 0);
     virtual void OnFocus();
+    bool AllowsGesture(Shortcuts::Action action);
     void onCommandSelectorResult(ModalView &d);
 
   protected:
@@ -33,6 +34,7 @@ class PhraseView : public View {
     static int parameterX(int lane);
     bool isCommandColumn() const;
     FourCC *getCurrentCommandPointer();
+    ushort *currentTableParameter();
     void updateSelectionValue(ViewUpdateDirection direction);
     void warpToNeighbour(int offset);
     void warpInChain(int offset);

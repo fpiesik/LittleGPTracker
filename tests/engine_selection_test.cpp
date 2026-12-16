@@ -7,6 +7,7 @@
 #include "Application/Player/PlayerMixer.h"
 #include "Application/Views/BaseClasses/UIIntVarField.h"
 #include "Application/Views/InstrumentView.h"
+#include "Application/Views/SampleEditorView.h"
 #include "Services/Audio/Audio.h"
 #include "Services/Midi/MidiService.h"
 #include "UIFramework/Interfaces/I_GUIWindowImp.h"
@@ -151,6 +152,29 @@ static void CheckTableGestures(InstrumentView &view) {
     assert(secondCopy != copy && secondCopy != source);
     assert(tables.GetTable(secondCopy).param2_[4] == 0x1234);
     assert(playRequests.size() == plays);
+    TiXmlDocument direct;
+    direct.Parse(
+        "<SHORTCUTS version='3'>"
+        "<BIND action='instrument.new_table' keys='L' event='long'/>"
+        "<BIND action='instrument.clone_table' keys='B' event='double'/>"
+        "<BIND action='instrument.import_sample' keys='L' event='triple'/>"
+        "</SHORTCUTS>");
+    Shortcuts &keys = Shortcuts::Get();
+    assert(keys.Load(direct.RootElement(), error));
+    ButtonGesture g;
+    unsigned events = keys.Events("instrument.", false, EPBM_SELECT, &view);
+    assert(events == (1 << ButtonGesture::Long));
+    g.Down(EPBM_SELECT, events, 0);
+    view.ProcessButtonMask(EPBM_SELECT, true);
+    assert(table.GetInt() == secondCopy);
+    view.ProcessButtonMask(g.Poll(500), true);
+    int allocated = table.GetInt();
+    assert(allocated != secondCopy && allocated != VAR_OFF);
+    tables.GetTable(allocated).param2_[4] = 123;
+    view.ProcessButtonMask(ButtonGesture::Encode(EPBM_B, ButtonGesture::Double),
+                           true);
+    assert(table.GetInt() != allocated &&
+           tables.GetTable(table.GetInt()).param2_[4] == 123);
     view.SetFocus(originalFocus);
 }
 
@@ -216,6 +240,15 @@ int main() {
     data.currentInstrument_ = 0;
     InstrumentBank *bank = data.project_->GetInstrumentBank();
     TestWindow window;
+    {
+        SampleEditorView editor(window, &data);
+        editor.SetFocus(VT_SAMPLE_EDITOR);
+        assert(editor.AllowsGesture(Shortcuts::EditorAddSlice));
+        assert(!editor.AllowsGesture(Shortcuts::EditorSetLoopBoundary));
+        assert(Shortcuts::Get().Events(editor.ShortcutContext(), false, EPBM_A,
+                                       &editor) ==
+               (1 << ButtonGesture::Double));
+    }
     {
         InstrumentView view(window, &data);
         assert(Focused(view).GetID() == SIP_SAMPLE);

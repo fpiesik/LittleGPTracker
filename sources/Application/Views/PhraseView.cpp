@@ -736,6 +736,30 @@ void PhraseView::OnFocus() {
     updateCursor(0, 0);
 };
 
+ushort *PhraseView::currentTableParameter() {
+    if (col_ < 4 || col_ % 2)
+        return 0;
+    const int lane = (col_ - 4) / 2;
+    const int step = 16 * viewData_->currentPhrase_ + row_;
+    return phrase_->commands(lane)[step] == I_CMD_TABL
+               ? &phrase_->parameters(lane)[step]
+               : 0;
+}
+
+bool PhraseView::AllowsGesture(Shortcuts::Action action) {
+    switch (action) {
+    case Shortcuts::PhraseNextInstrument:
+        return col_ == 2;
+    case Shortcuts::PhraseCloneInstrument:
+        return col_ < 3;
+    case Shortcuts::PhraseNextTable:
+    case Shortcuts::PhraseCloneTable:
+        return currentTableParameter() != 0;
+    default:
+        return true;
+    }
+}
+
 void PhraseView::ProcessButtonMask(unsigned short mask, bool pressed) {
     const Shortcuts &keys = Shortcuts::Get();
     if (clipboard_.active_ &&
@@ -746,8 +770,6 @@ void PhraseView::ProcessButtonMask(unsigned short mask, bool pressed) {
         updateCursor(selection.Left() - col_, selection.Top() - row_);
         return;
     }
-    if (mask == EPBM_A_TAP)
-        return;
 
     const bool separateClone = keys.IsBound(Shortcuts::PhraseBeginClone);
     if (!clipboard_.active_ && viewMode_ != VM_CLONE &&
@@ -755,14 +777,12 @@ void PhraseView::ProcessButtonMask(unsigned short mask, bool pressed) {
         viewMode_ = VM_CLONE;
         return;
     }
-    if (mask == EPBM_SELECT_TAP ||
-        (separateClone && !clipboard_.active_ &&
-         keys.Matches(Shortcuts::PhraseBeginCloneSelection, mask, pressed))) {
-        const Shortcuts::Action action = clipboard_.active_
-            ? Shortcuts::PhraseSelectionExtend
-            : Shortcuts::PhraseBeginCloneSelection;
-        if (!keys.Matches(action, mask, pressed))
-            return;
+    const Shortcuts::Action selectAction =
+        clipboard_.active_ ? Shortcuts::PhraseSelectionExtend
+                           : Shortcuts::PhraseBeginCloneSelection;
+    if ((ButtonGesture::Type(mask) != ButtonGesture::Press ||
+         (separateClone && !clipboard_.active_)) &&
+        keys.Matches(selectAction, mask, pressed)) {
         if (clipboard_.active_) {
             extendSelection(true);
             return;
@@ -771,35 +791,45 @@ void PhraseView::ProcessButtonMask(unsigned short mask, bool pressed) {
         mask = 0;
     }
 
-    if (!pressed) {
-        if (viewMode_ == VM_MUTEON &&
-            keys.Matches(Shortcuts::PhraseMuteRelease, mask, false))
-            toggleMute();
-        else if (viewMode_ == VM_SOLOON &&
-                 keys.Matches(Shortcuts::PhraseSoloRelease, mask, false))
-            switchSoloMode();
+    if (viewMode_ == VM_MUTEON || viewMode_ == VM_SOLOON) {
+        const Shortcuts::Action undo = viewMode_ == VM_MUTEON
+                                           ? Shortcuts::PhraseMuteRelease
+                                           : Shortcuts::PhraseSoloRelease;
+        if (keys.Matches(undo, mask, pressed)) {
+            if (viewMode_ == VM_MUTEON)
+                toggleMute();
+            else
+                switchSoloMode();
+            return;
+        }
+        if (pressed && keys.WaitingFor(undo, mask))
+            return;
+    }
+    if (!pressed)
         return;
-    };
 
-    if (viewMode_ == VM_NEW || viewMode_ == VM_CLONE) {
-        const bool clone = viewMode_ == VM_CLONE;
+    if (!clipboard_.active_ && viewMode_ != VM_SELECTION) {
         const bool instrument = col_ < 3;
         int step = 16 * viewData_->currentPhrase_ + row_;
-        ushort *tableParam = 0;
-        if (col_ >= 4 && col_ % 2 == 0) {
-            const int lane = (col_ - 4) / 2;
-            if (phrase_->commands(lane)[step] == I_CMD_TABL)
-                tableParam = &phrase_->parameters(lane)[step];
-        }
+        ushort *tableParam = currentTableParameter();
 
-        Shortcuts::Action action = Shortcuts::Count;
-        if (instrument)
-            action = clone ? Shortcuts::PhraseCloneInstrument
-                           : Shortcuts::PhraseNextInstrument;
-        else if (clone || tableParam)
-            action = clone ? Shortcuts::PhraseCloneTable
-                           : Shortcuts::PhraseNextTable;
-        if (keys.Matches(action, mask, pressed)) {
+        const Shortcuts::Action copy = instrument
+                                           ? Shortcuts::PhraseCloneInstrument
+                                           : Shortcuts::PhraseCloneTable;
+        const Shortcuts::Action create = instrument
+                                             ? Shortcuts::PhraseNextInstrument
+                                             : Shortcuts::PhraseNextTable;
+        if ((viewMode_ == VM_NEW && keys.WaitingFor(create, mask)) ||
+            (viewMode_ == VM_CLONE && keys.WaitingFor(copy, mask)))
+            return;
+        const bool clone =
+            (viewMode_ == VM_CLONE || !keys.RequiresPrefix(copy)) &&
+            keys.Matches(copy, mask, pressed);
+        const bool allocate =
+            (col_ == 2 || tableParam) &&
+            (viewMode_ == VM_NEW || !keys.RequiresPrefix(create)) &&
+            keys.Matches(create, mask, pressed);
+        if (clone || allocate) {
             if (instrument) {
                 InstrumentBank *bank = viewData_->project_->GetInstrumentBank();
                 unsigned char &slot = phrase_->instr_[step];
@@ -832,8 +862,8 @@ void PhraseView::ProcessButtonMask(unsigned short mask, bool pressed) {
                     View::SetNotification("No more tables");
                 }
             }
-            mask = keys.RemainingButtons(action, mask);
-        } else if (clone && !separateClone) {
+            mask = keys.RemainingButtons(clone ? copy : create, mask);
+        } else if (viewMode_ == VM_CLONE && !separateClone) {
             viewMode_ = VM_SELECTION;
         }
     }
@@ -1011,7 +1041,9 @@ void PhraseView::processNormalButtonMask(unsigned short mask) {
         pasteClipboard();
     if (keys.Matches(Shortcuts::PhraseInsert, mask, true)) {
         pasteLast();
-        if (col_ >= 2 && col_ % 2 == 0)
+        if (col_ >= 2 && col_ % 2 == 0 &&
+            keys.RequiresPrefix(col_ == 2 ? Shortcuts::PhraseNextInstrument
+                                          : Shortcuts::PhraseNextTable))
             viewMode_ = VM_NEW;
     }
     processPlayback(mask, false);

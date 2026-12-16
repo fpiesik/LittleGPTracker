@@ -9,6 +9,10 @@ class ChainView : public View {
   public:
     ChainView(GUIWindow &w, ViewData *data);
     virtual void ProcessButtonMask(unsigned short mask, bool pressed);
+    bool AllowsGesture(Shortcuts::Action action) {
+        return action != Shortcuts::ChainNextUnused ||
+               viewData_->chainCol_ == 0;
+    }
     virtual void DrawView();
     virtual void OnFocus();
     virtual void OnPlayerUpdate(PlayerEventType, unsigned int tick = 0);

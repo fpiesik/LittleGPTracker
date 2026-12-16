@@ -10,6 +10,7 @@
 // Audio capture is currently provided by the native Linux SDL2 build.
 class RecordDialog : public ModalView {
   public:
+    const char *ShortcutContext() const { return "record."; }
     explicit RecordDialog(View &parent);
     virtual ~RecordDialog();
     void CancelRecording() {

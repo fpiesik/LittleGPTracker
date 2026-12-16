@@ -413,6 +413,11 @@ const DefaultBinding defaults[] = {
     {"song.begin_clone", "", "", true},
     {"chain.begin_clone", "", "", true},
     {"phrase.begin_clone", "", "", true},
+    {"record_options.back_alt", "B", "LEFT+DOWN+RIGHT+UP+L+A+R+START+SELECT",
+     true},
+    {"sample_editor.add_slice", "", "", true},
+    {"sample_editor.set_loop_boundary", "", "", true},
+    {"song.reserve_modifier", "SELECT", "", true},
 };
 const char *buttons[] = {"LEFT", "DOWN", "RIGHT", "UP",    "Y",
                          "B",    "A",    "X",     "R",     "L"};
@@ -529,15 +534,52 @@ const struct GroupMember {
     {Clone, Shortcuts::InstrumentCloneTable},
 };
 
-unsigned short SelectionCancelMask(int action, unsigned short buttons) {
-    if (action >= Shortcuts::SongSelectionCancel &&
-        action <= Shortcuts::TableSelectionCancel) {
-        if (buttons == EPBM_A)
-            return EPBM_A_TAP;
-        if (buttons == EPBM_SELECT)
-            return EPBM_SELECT_TAP;
+bool IsCancel(int action) {
+    return action >= Shortcuts::SongSelectionCancel &&
+           action <= Shortcuts::TableSelectionCancel;
+}
+
+bool SelectionOnly(int action) {
+    const char *name = std::strchr(defaults[action].name, '.') + 1;
+    return !std::strncmp(name, "selection_", 10);
+}
+
+// These are the only actions with a preparatory step in legacy files.
+const char *Prefix(int action) {
+    switch (action) {
+    case Shortcuts::SongNextUnused:
+    case Shortcuts::ChainNextUnused:
+    case Shortcuts::PhraseNextInstrument:
+    case Shortcuts::PhraseNextTable:
+        return "insert";
+    case Shortcuts::InstrumentImportSample:
+    case Shortcuts::InstrumentNewTable:
+        return "begin_new";
+    case Shortcuts::SongClone:
+    case Shortcuts::ChainClone:
+    case Shortcuts::PhraseCloneInstrument:
+    case Shortcuts::PhraseCloneTable:
+    case Shortcuts::InstrumentCloneTable:
+        return "begin_clone";
+    case Shortcuts::SongDeepClone:
+        return "clone";
+    default:
+        return 0;
     }
-    return buttons;
+}
+
+bool ParseEvent(const char *text, bool modern, ButtonGesture::Event &event) {
+    static const char *names[] = {"press", "release", "short",
+                                  "long",  "double",  "triple"};
+    for (int i = 0;
+         text && i <= (modern ? ButtonGesture::Triple : ButtonGesture::Release);
+         ++i) {
+        if (!std::strcmp(text, names[i])) {
+            event = ButtonGesture::Event(i);
+            return true;
+        }
+    }
+    return false;
 }
 
 bool ParseMask(const char *text, unsigned short &mask, bool legacy) {
@@ -577,10 +619,13 @@ bool ParseMask(const char *text, unsigned short &mask, bool legacy) {
 
 Shortcuts::Shortcuts() {
     for (int i = 0; i < Count; ++i) {
+        bindings_[i].sequential = Prefix(i) != 0;
         ParseMask(defaults[i].required, bindings_[i].required, true);
-        bindings_[i].required = SelectionCancelMask(i, bindings_[i].required);
         ParseMask(defaults[i].forbidden, bindings_[i].forbidden, true);
-        bindings_[i].pressed = defaults[i].pressed;
+        bindings_[i].event = IsCancel(i) ? ButtonGesture::Short
+                             : defaults[i].pressed
+                                 ? ButtonGesture::Press
+                                 : ButtonGesture::HeldAfterRelease;
     }
 }
 
@@ -607,13 +652,17 @@ bool Shortcuts::Load(const TiXmlElement *root, std::string &error) {
     error.clear();
     const char *version = root ? root->Attribute("version") : 0;
     const bool legacy = version && !std::strcmp(version, "1");
+    const bool modern = version && !std::strcmp(version, "3");
     if (!version || std::strcmp(root->Value(), "SHORTCUTS") ||
-        (!legacy && std::strcmp(version, "2"))) {
-        error = "Expected SHORTCUTS version=1 or 2";
+        (!legacy && !modern && std::strcmp(version, "2"))) {
+        error = "Expected SHORTCUTS version=1, 2 or 3";
         return false;
     }
     Shortcuts candidate;
     bool seen[Count] = {};
+    bool clonePrefix = true;
+    ButtonGesture::Event groupEvents[GroupCount] = {};
+    bool explicitEvent[GroupCount] = {};
     unsigned short groupKeys[GroupCount] = {};
     for (const TiXmlElement *element = root->FirstChildElement(); element;
          element = element->NextSiblingElement()) {
@@ -634,13 +683,28 @@ bool Shortcuts::Load(const TiXmlElement *root, std::string &error) {
             for (const TiXmlAttribute *attr = element->FirstAttribute(); attr;
                  attr = attr->Next()) {
                 if (std::strcmp(attr->Name(), "action") &&
-                    std::strcmp(attr->Name(), "keys")) {
+                    std::strcmp(attr->Name(), "keys") &&
+                    (!modern || std::strcmp(attr->Name(), "event")) &&
+                    (!modern || group != Clone ||
+                     std::strcmp(attr->Name(), "after"))) {
                     error = std::string("Unknown shortcut group attribute: ") +
                             attr->Name();
                     return false;
                 }
             }
-            if (!ParseMask(element->Attribute("keys"), groupKeys[group], legacy) ||
+            const char *event = element->Attribute("event");
+            if (modern && group == Clone) {
+                const char *after = element->Attribute("after");
+                if (after && std::strcmp(after, "begin_clone")) {
+                    error = "Expected after=begin_clone for clone";
+                    return false;
+                }
+                clonePrefix = after != 0 || !event;
+            }
+            explicitEvent[group] = event != 0;
+            if ((event && !ParseEvent(event, modern, groupEvents[group])) ||
+                !ParseMask(element->Attribute("keys"), groupKeys[group],
+                           legacy) ||
                 !groupKeys[group] || element->FirstChildElement()) {
                 error = std::string("Invalid shortcut group: ") + action;
                 return false;
@@ -670,32 +734,49 @@ bool Shortcuts::Load(const TiXmlElement *root, std::string &error) {
              attr = attr->Next()) {
             std::string name(attr->Name());
             if (name != "action" && name != "keys" && name != "exclude" &&
-                name != "event") {
+                name != "event" &&
+                (!modern || (name != "after" && name != "match"))) {
                 error = std::string("Unknown shortcut attribute: ") + name;
                 return false;
             }
         }
         Binding &binding = candidate.bindings_[index];
+        const char *after = element->Attribute("after");
+        if (after && (!Prefix(index) || std::strcmp(after, Prefix(index)))) {
+            error = std::string("Invalid prefix for shortcut: ") + action;
+            return false;
+        }
+        if (modern)
+            binding.sequential = after != 0;
         const char *exclude = element->Attribute("exclude");
         const char *event = element->Attribute("event");
         if (!ParseMask(element->Attribute("keys"), binding.required, legacy) ||
             !binding.required ||
             !ParseMask(exclude ? exclude : "", binding.forbidden, legacy) ||
-            (binding.required & binding.forbidden) || !event ||
-            (std::string(event) != "press" &&
-             std::string(event) != "release") ||
+            (binding.required & binding.forbidden) ||
+            !ParseEvent(event, modern, binding.event) ||
             element->FirstChildElement()) {
             error = std::string("Invalid shortcut: ") + action;
             return false;
         }
-        binding.pressed = std::string(event) == "press";
-        // Mute/Solo release actions run only in their corresponding active
-        // mode. Other migrated view actions are dispatched on press.
-        if (index >= MixerMute && binding.pressed != defaults[index].pressed) {
+        // State-dependent release handlers inspect the remaining modifiers.
+        if (!modern && index >= MixerMute &&
+            defaults[index].pressed !=
+                (binding.event == ButtonGesture::Press)) {
             error = std::string("Unsupported event for shortcut: ") + action;
             return false;
         }
-        binding.required = SelectionCancelMask(index, binding.required);
+        const char *match = element->Attribute("match");
+        if (match &&
+            (defaults[index].pressed || std::strcmp(match, "remaining"))) {
+            error = std::string("Invalid release match: ") + action;
+            return false;
+        }
+        if (binding.event == ButtonGesture::Release && (!modern || match))
+            binding.event = ButtonGesture::HeldAfterRelease;
+        if (!modern && IsCancel(index) &&
+            (binding.required == EPBM_A || binding.required == EPBM_SELECT))
+            binding.event = ButtonGesture::Short;
     }
     for (size_t i = 0; i < sizeof(groupMembers) / sizeof(*groupMembers); ++i) {
         const GroupMember &member = groupMembers[i];
@@ -708,9 +789,76 @@ bool Shortcuts::Load(const TiXmlElement *root, std::string &error) {
             binding.forbidden = allButtons & ~required;
         else
             binding.forbidden &= ~required;
-        binding.required = member.group == Selection && required == EPBM_SELECT
-                               ? static_cast<unsigned short>(EPBM_SELECT_TAP)
-                               : SelectionCancelMask(member.action, required);
+        binding.required = required;
+        if (member.group == Clone && member.action != SongDeepClone)
+            binding.sequential = clonePrefix;
+        if (explicitEvent[member.group])
+            binding.event = groupEvents[member.group];
+        else if (member.group == Selection &&
+                 (modern || required == EPBM_SELECT))
+            binding.event = ButtonGesture::Short;
+        else if (!modern && member.group == SelectionCancel &&
+                 required != EPBM_A && required != EPBM_SELECT)
+            binding.event = ButtonGesture::Press;
+    }
+    if (modern) {
+        // The default creation gestures in v3 are direct double taps.
+        const Action create[] = {InstrumentImportSample, InstrumentNewTable,
+                                 SongNextUnused,         ChainNextUnused,
+                                 PhraseNextInstrument,   PhraseNextTable};
+        for (size_t n = 0; n < sizeof(create) / sizeof(*create); ++n) {
+            if (!seen[create[n]]) {
+                Binding &binding = candidate.bindings_[create[n]];
+                binding.sequential = false;
+                binding.event = ButtonGesture::Double;
+            }
+        }
+        if (!seen[InstrumentBeginNew] &&
+            !candidate.RequiresPrefix(InstrumentImportSample) &&
+            !candidate.RequiresPrefix(InstrumentNewTable))
+            candidate.bindings_[InstrumentBeginNew].required = 0;
+        // A sparse file inherits the editor tap keys for both boundary actions.
+        for (int i = EditorAddSlice; i <= EditorSetLoopBoundary; ++i) {
+            if (!seen[i]) {
+                candidate.bindings_[i] = candidate.bindings_[EditorTap];
+                candidate.bindings_[i].event = ButtonGesture::Double;
+            }
+        }
+        if (!seen[EditorTap])
+            candidate.bindings_[EditorTap].event = ButtonGesture::Short;
+    }
+    // A press cannot wait for the outcome of a timed gesture. Warn about
+    // identical keys in the same view and selection mode without rejecting
+    // them.
+    for (int i = 0; modern && i < Count; ++i) {
+        const Binding &timed = candidate.bindings_[i];
+        if (timed.event < ButtonGesture::Short ||
+            timed.event > ButtonGesture::Triple)
+            continue;
+        const char *name = defaults[i].name;
+        const size_t prefix = std::strchr(name, '.') + 1 - name;
+        for (int j = 0; j < Count; ++j) {
+            const Binding &other = candidate.bindings_[j];
+            // Insert/preview intentionally respond immediately on the same
+            // key as allocation. Instrument fields are mutually exclusive.
+            if (j == SongReserveModifier ||
+                (i == SongNextUnused &&
+                 (j == SongInsert || j == SongEditHold)) ||
+                (i == ChainNextUnused &&
+                 (j == ChainInsert || j == ChainEditHold)) ||
+                ((i == PhraseNextInstrument || i == PhraseNextTable) &&
+                 (j == PhraseInsert || j == PhraseAudition ||
+                  j == PhraseAuditionHold)) ||
+                ((i == InstrumentImportSample || i == InstrumentNewTable) &&
+                 (j == InstrumentOpenEditor || j == InstrumentEngineModifier)))
+                continue;
+            if (other.event == ButtonGesture::Press &&
+                other.required == timed.required &&
+                !std::strncmp(name, defaults[j].name, prefix) &&
+                SelectionOnly(i) == SelectionOnly(j))
+                Trace::Log("SHORTCUTS", "%s fires on press before %s",
+                           defaults[j].name, name);
+        }
     }
     *this = candidate;
     return true;
@@ -721,23 +869,58 @@ bool Shortcuts::Matches(Action action, unsigned short held,
     if (action < 0 || action >= Count)
         return false;
     const Binding &binding = bindings_[action];
-    return binding.required && pressed == binding.pressed &&
+    const ButtonGesture::Event event =
+        pressed ? ButtonGesture::Type(held) : ButtonGesture::HeldAfterRelease;
+    held = ButtonGesture::Keys(held);
+    if (event != ButtonGesture::Press &&
+        event != ButtonGesture::HeldAfterRelease)
+        return event == binding.event && held == binding.required;
+    return binding.required && event == binding.event &&
            (held & binding.required) == binding.required &&
            !(held & binding.forbidden);
+}
+
+bool Shortcuts::WaitingFor(Action action, unsigned short mask) const {
+    const Binding &binding = bindings_[action];
+    return ButtonGesture::Type(mask) == ButtonGesture::Press &&
+           binding.event != ButtonGesture::Press &&
+           binding.event != ButtonGesture::HeldAfterRelease && mask &&
+           (binding.required & mask) == mask;
+}
+
+unsigned Shortcuts::Events(const char *context, bool selecting,
+                           unsigned short keys, View *target) const {
+    unsigned result = 0;
+    const size_t length = std::strlen(context);
+    for (int i = 0; i < Count; ++i) {
+        const Binding &binding = bindings_[i];
+        if (binding.required != keys || binding.event == ButtonGesture::Press ||
+            binding.event == ButtonGesture::HeldAfterRelease)
+            continue;
+        // MIDI options shares navigation and editing with two other views.
+        if (!std::strcmp(context, "midi_options.")) {
+            if (i != RecordOptionsBack && i != RecordOptionsBackAlt &&
+                i != ProjectDown && i != ProjectUp &&
+                (i < ProjectEditDown || i > ProjectEditRight))
+                continue;
+        } else if (std::strncmp(defaults[i].name, context, length))
+            continue;
+        if (selecting != SelectionOnly(i) && i != SongRecord)
+            continue;
+        if (!target || target->AllowsGesture(static_cast<Action>(i)))
+            result |= 1 << binding.event;
+    }
+    return result;
 }
 
 unsigned short Shortcuts::RemainingButtons(Action action,
                                            unsigned short held) const {
     if (action < 0 || action >= Count)
         return held;
-    return held & ~bindings_[action].required;
+    return ButtonGesture::Keys(held) & ~bindings_[action].required;
 }
 
 std::string Shortcuts::KeyNames(Action action) const {
-    if (bindings_[action].required == EPBM_A_TAP)
-        return "A";
-    if (bindings_[action].required == EPBM_SELECT_TAP)
-        return "L";
     std::string result;
     for (int i = 0; i < 10; ++i) {
         if (bindings_[action].required & (1 << i)) {

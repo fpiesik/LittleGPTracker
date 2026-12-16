@@ -25,13 +25,15 @@ enum MessageBoxButtonFlag {
 
 class MessageBox:public ModalView {
 public:
-	MessageBox(View &view,const char *message,int btnFlags=MBBF_OK) ;
-	virtual ~MessageBox() ;
+  const char *ShortcutContext() const { return "message_box."; }
 
-	virtual void DrawView() ;
-	virtual void OnPlayerUpdate(PlayerEventType ,unsigned int currentTick) ;
-	virtual void OnFocus() ;
-	virtual void ProcessButtonMask(unsigned short mask,bool pressed) ;
+  MessageBox(View &view, const char *message, int btnFlags = MBBF_OK);
+  virtual ~MessageBox();
+
+  virtual void DrawView();
+  virtual void OnPlayerUpdate(PlayerEventType, unsigned int currentTick);
+  virtual void OnFocus();
+  virtual void ProcessButtonMask(unsigned short mask, bool pressed);
 private:
 	std::string message_ ;	
 	int button_[4] ;

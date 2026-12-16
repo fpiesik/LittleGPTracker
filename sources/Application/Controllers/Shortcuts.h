@@ -1,8 +1,10 @@
 #ifndef LGPT_SHORTCUTS_H
 #define LGPT_SHORTCUTS_H
 
+#include "ButtonGesture.h"
 #include <string>
 class TiXmlElement;
+class View;
 
 // Action identifiers are independent of their configured buttons.
 class Shortcuts {
@@ -383,6 +385,10 @@ class Shortcuts {
         SongBeginClone,
         ChainBeginClone,
         PhraseBeginClone,
+        RecordOptionsBackAlt,
+        EditorAddSlice,
+        EditorSetLoopBoundary,
+        SongReserveModifier,
         Count
     };
     Shortcuts();
@@ -393,6 +399,13 @@ class Shortcuts {
     bool IsBound(Action action) const { return bindings_[action].required != 0; }
     bool Matches(Action action, unsigned short held, bool pressed) const;
 
+    bool RequiresPrefix(Action action) const {
+        return bindings_[action].sequential;
+    }
+    bool WaitingFor(Action action, unsigned short mask) const;
+    unsigned Events(const char *context, bool selecting, unsigned short keys,
+                    View *target = 0) const;
+
     // Remove a matched gesture's required buttons before processing residual
     // input.
     unsigned short RemainingButtons(Action action, unsigned short held) const;
@@ -400,7 +413,8 @@ class Shortcuts {
   private:
     struct Binding {
         unsigned short required, forbidden;
-        bool pressed;
+        ButtonGesture::Event event;
+        bool sequential;
     };
     Binding bindings_[Count];
 };

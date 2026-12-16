@@ -7,23 +7,25 @@
 
 class SelectProjectDialog:public ModalView {
 public:
-	SelectProjectDialog(View &view) ;
-	~SelectProjectDialog() ;
+  const char *ShortcutContext() const { return "project_picker."; }
 
-	virtual void DrawView() ;
-	virtual void OnPlayerUpdate(PlayerEventType ,unsigned int currentTick) ;
-	virtual void OnFocus() ;
-	virtual void ProcessButtonMask(unsigned short mask,bool pressed) ;
+  SelectProjectDialog(View &view);
+  ~SelectProjectDialog();
 
-	Result OnNewProject(std::string &name) ;
-    Result OnDeleteProject(const Path &projectPath);
+  virtual void DrawView();
+  virtual void OnPlayerUpdate(PlayerEventType, unsigned int currentTick);
+  virtual void OnFocus();
+  virtual void ProcessButtonMask(unsigned short mask, bool pressed);
 
-    Path GetSelection();
-    Path GetCurrentProjectPath();
+  Result OnNewProject(std::string &name);
+  Result OnDeleteProject(const Path &projectPath);
 
-  protected:
-    void warpToNextProject(int amount) ;
-	void setCurrentFolder(Path &path) ;
+  Path GetSelection();
+  Path GetCurrentProjectPath();
+
+protected:
+  void warpToNextProject(int amount);
+  void setCurrentFolder(Path &path);
 
 private:
   T_SimpleList<Path> content_;

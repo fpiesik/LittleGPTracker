@@ -565,8 +565,9 @@ bool songMatches(Shortcuts::Action action, unsigned short mask,
                  bool pressed = true) {
     const Shortcuts &keys = Shortcuts::Get();
 #if defined(PLATFORM_X64)
-    if ((mask & EPBM_SELECT) &&
-        (keys.RemainingButtons(action, mask) & EPBM_SELECT))
+    if (keys.Matches(Shortcuts::SongReserveModifier, mask, true) &&
+        keys.Matches(Shortcuts::SongReserveModifier,
+                     keys.RemainingButtons(action, mask), true))
         return false;
 #endif
     return keys.Matches(action, mask, pressed);
@@ -746,8 +747,6 @@ void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
                          viewData_->songY_);
         return;
     }
-    if (mask == EPBM_A_TAP)
-        return;
 
     const bool separateClone = keys.IsBound(Shortcuts::SongBeginClone);
     if (!clipboard_.active_ && viewMode_ != VM_CLONE &&
@@ -755,14 +754,12 @@ void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
         viewMode_ = VM_CLONE;
         return;
     }
-    if (mask == EPBM_SELECT_TAP ||
-        (separateClone && !clipboard_.active_ &&
-         keys.Matches(Shortcuts::SongBeginCloneSelection, mask, pressed))) {
-        const Shortcuts::Action action = clipboard_.active_
-            ? Shortcuts::SongSelectionExtend
-            : Shortcuts::SongBeginCloneSelection;
-        if (!keys.Matches(action, mask, pressed))
-            return;
+    const Shortcuts::Action selectAction =
+        clipboard_.active_ ? Shortcuts::SongSelectionExtend
+                           : Shortcuts::SongBeginCloneSelection;
+    if ((ButtonGesture::Type(mask) != ButtonGesture::Press ||
+         (separateClone && !clipboard_.active_)) &&
+        keys.Matches(selectAction, mask, pressed)) {
         if (clipboard_.active_) {
             extendSelection(true);
             return;
@@ -771,23 +768,41 @@ void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
         mask = 0;
     }
 
-    if (!pressed) {
-        if (viewMode_ == VM_MUTEON &&
-            songMatches(Shortcuts::SongMuteRelease, mask, false))
-            toggleMute();
-        else if (viewMode_ == VM_SOLOON &&
-                 songMatches(Shortcuts::SongSoloRelease, mask, false))
-            switchSoloMode();
-        return;
+    if (viewMode_ == VM_MUTEON || viewMode_ == VM_SOLOON) {
+        const Shortcuts::Action undo = viewMode_ == VM_MUTEON
+                                           ? Shortcuts::SongMuteRelease
+                                           : Shortcuts::SongSoloRelease;
+        if (songMatches(undo, mask, pressed)) {
+            if (viewMode_ == VM_MUTEON)
+                toggleMute();
+            else
+                switchSoloMode();
+            return;
+        }
+        if (pressed && keys.WaitingFor(undo, mask))
+            return;
     }
+    if (!pressed)
+        return;
+    if ((viewMode_ == VM_NEW &&
+         keys.WaitingFor(Shortcuts::SongNextUnused, mask)) ||
+        (viewMode_ == VM_CLONE && keys.WaitingFor(Shortcuts::SongClone, mask)))
+        return;
     Shortcuts::Action sequence = Shortcuts::Count;
-    if (viewMode_ == VM_NEW && songMatches(Shortcuts::SongNextUnused, mask))
-        sequence = Shortcuts::SongNextUnused;
-    else if (viewMode_ == VM_CLONE && songMatches(Shortcuts::SongClone, mask))
-        sequence = Shortcuts::SongClone;
-    else if (deepCloneChain_ == *viewData_->GetCurrentSongPointer() &&
-             songMatches(Shortcuts::SongDeepClone, mask))
-        sequence = Shortcuts::SongDeepClone;
+    const bool cloned = deepCloneChain_ == *viewData_->GetCurrentSongPointer();
+    if (!clipboard_.active_) {
+        if ((viewMode_ == VM_NEW ||
+             !keys.RequiresPrefix(Shortcuts::SongNextUnused)) &&
+            songMatches(Shortcuts::SongNextUnused, mask))
+            sequence = Shortcuts::SongNextUnused;
+        else if ((viewMode_ == VM_CLONE ||
+                  !keys.RequiresPrefix(Shortcuts::SongClone)) &&
+                 songMatches(Shortcuts::SongClone, mask))
+            sequence = Shortcuts::SongClone;
+        else if ((cloned || !keys.RequiresPrefix(Shortcuts::SongDeepClone)) &&
+                 songMatches(Shortcuts::SongDeepClone, mask))
+            sequence = Shortcuts::SongDeepClone;
+    }
 
     const GUIPoint selectionMove =
         SelectionMoveDirection(Shortcuts::SongSelectionMoveLeft, mask);
@@ -803,7 +818,7 @@ void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
         }
         return;
     }
-    if (mask & EPBM_SELECT) {
+    if (keys.Matches(Shortcuts::SongReserveModifier, mask, true)) {
         bool selection = clipboard_.active_ || viewMode_ == VM_SELECTION ||
                          viewMode_ == VM_CLONE;
         if (sequence == Shortcuts::Count &&
@@ -826,7 +841,8 @@ void SongView::ProcessButtonMask(unsigned short mask, bool pressed) {
         deepCloneChain_ = clonePosition() ? *viewData_->GetCurrentSongPointer()
                                           : NO_MORE_CHAIN;
     } else if (sequence == Shortcuts::SongDeepClone) {
-        deepClonePosition();
+        if (cloned || clonePosition())
+            deepClonePosition();
         deepCloneChain_ = NO_MORE_CHAIN;
     } else if (viewMode_ == VM_CLONE && !separateClone) {
         viewMode_ = VM_SELECTION;
@@ -906,7 +922,8 @@ void SongView::processNormalButtonMask(unsigned int mask) {
         viewMode_ = VM_CLONE;
     if (insert) {
         pasteLast();
-        viewMode_ = VM_NEW;
+        if (Shortcuts::Get().RequiresPrefix(Shortcuts::SongNextUnused))
+            viewMode_ = VM_NEW;
     }
     if (edits & DecreaseCoarse)
         updateChain(-0x10);

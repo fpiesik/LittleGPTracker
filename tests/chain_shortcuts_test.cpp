@@ -1288,6 +1288,39 @@ int main() {
     CheckSongTransport(window, data, configured);
     CheckSongMovement(window, data, configured);
     CheckSelectionMoves(window, data, configured);
+    assert(Load(
+        configured,
+        "<SHORTCUTS version='3'>"
+        "<BIND action='chain.next_unused' keys='L' event='short'/>"
+        "<BIND action='song.next_unused' keys='B' event='long'/>"
+        "<GROUP action='begin_clone' keys='Y+B'/>"
+        "<GROUP action='clone' keys='Y+A' event='short' after='begin_clone'/>"
+        "</SHORTCUTS>"));
+    Reset(data);
+    {
+        TestChain view(window, &data);
+        view.ProcessButtonMask(EPBM_SELECT_TAP, true);
+        assert(chain[0] == 1);
+        unsigned chord = EPBM_L | EPBM_A;
+        unsigned tap = ButtonGesture::Encode(chord, ButtonGesture::Short);
+        view.ProcessButtonMask(tap, true);
+        assert(chain[0] == 1);
+        view.ProcessButtonMask(EPBM_L | EPBM_B, true);
+        view.ProcessButtonMask(EPBM_L, false);
+        view.ProcessButtonMask(chord, true);
+        view.ProcessButtonMask(EPBM_L, false);
+        view.ProcessButtonMask(tap, true);
+        assert(chain[0] == 2);
+    }
+    {
+        data.songX_ = data.songY_ = data.songOffset_ = 0;
+        data.song_->chain_->ClearAllocation();
+        *data.GetCurrentSongPointer() = 0xff;
+        SongView song(window, &data, "test");
+        song.ProcessButtonMask(
+            ButtonGesture::Encode(EPBM_B, ButtonGesture::Long), true);
+        assert(*data.GetCurrentSongPointer() == 0);
+    }
     CheckSongClone(window, data, configured, false);
     CheckSongClone(window, data, configured, true);
     assert(Load(configured, "<SHORTCUTS version='1'>"

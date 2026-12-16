@@ -8,13 +8,15 @@
 
 class ImportSampleDialog:public ModalView {
 public:
-	ImportSampleDialog(View &view) ;
-	virtual ~ImportSampleDialog() ;
+  const char *ShortcutContext() const { return "sample_browser."; }
 
-	virtual void DrawView() ;
-	virtual void OnPlayerUpdate(PlayerEventType ,unsigned int currentTick) ;
-	virtual void OnFocus() ;
-	virtual void ProcessButtonMask(unsigned short mask,bool pressed) ;
+  ImportSampleDialog(View &view);
+  virtual ~ImportSampleDialog();
+
+  virtual void DrawView();
+  virtual void OnPlayerUpdate(PlayerEventType, unsigned int currentTick);
+  virtual void OnFocus();
+  virtual void ProcessButtonMask(unsigned short mask, bool pressed);
 
 protected:
 	void setCurrentFolder(Path *path) ;

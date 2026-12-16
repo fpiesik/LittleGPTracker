@@ -615,15 +615,12 @@ void TableView::ProcessButtonMask(unsigned short mask, bool pressed) {
         updateCursor(selection.Left() - col_, selection.Top() - row_);
         return;
     }
-    if (mask == EPBM_A_TAP)
-        return;
 
-    if (mask == EPBM_SELECT_TAP) {
-        const Shortcuts::Action action = clipboard_.active_
-            ? Shortcuts::TableSelectionExtend
-            : Shortcuts::TableSelect;
-        if (!keys.Matches(action, mask, pressed))
-            return;
+    const Shortcuts::Action selectAction = clipboard_.active_
+                                               ? Shortcuts::TableSelectionExtend
+                                               : Shortcuts::TableSelect;
+    if ((ButtonGesture::Type(mask) != ButtonGesture::Press) &&
+        keys.Matches(selectAction, mask, pressed)) {
         if (clipboard_.active_) {
             extendSelection(true);
             return;

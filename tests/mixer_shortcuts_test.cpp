@@ -270,6 +270,20 @@ int main() {
                  "<SHORTCUTS version='1'>"
                  "<BIND action='mixer.clear' keys='A+B' event='release'/>"
                  "</SHORTCUTS>"));
+    assert(Load(configured,
+                "<SHORTCUTS version='3'>"
+                "<BIND action='mixer.mute_release' keys='L' event='short'/>"
+                "</SHORTCUTS>"));
+    {
+        MixerView view(window, &data);
+        view.ProcessButtonMask(EPBM_R | EPBM_B, true);
+        assert(player->IsChannelMuted(0));
+        view.ProcessButtonMask(EPBM_R, false);
+        view.ProcessButtonMask(EPBM_SELECT, true);
+        assert(player->IsChannelMuted(0));
+        view.ProcessButtonMask(EPBM_SELECT_TAP, true);
+        assert(!player->IsChannelMuted(0));
+    }
     UIController::GetInstance()->Reset();
     return 0;
 }

@@ -9,6 +9,7 @@
 
 class CommandSelectorModal : public ModalView {
   public:
+    const char *ShortcutContext() const { return "command_selector."; }
     enum Layout { Flat, PhraseGroups };
 
     CommandSelectorModal(View &parentView, FourCC *liveTarget,

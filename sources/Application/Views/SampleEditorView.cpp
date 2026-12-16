@@ -966,6 +966,16 @@ void SampleEditorView::clearField() {
     }
 }
 
+bool SampleEditorView::AllowsGesture(Shortcuts::Action action) {
+    if (action == Shortcuts::EditorAddSlice)
+        return row_ <= BEAT_END;
+    if (action == Shortcuts::EditorSetLoopBoundary)
+        return row_ == LOOP_START || row_ == LOOP_END;
+    if (action == Shortcuts::EditorTap)
+        return row_ >= SLICE_TO;
+    return true;
+}
+
 void SampleEditorView::ProcessButtonMask(unsigned short mask, bool pressed) {
     const Shortcuts &keys = Shortcuts::Get();
     const bool up = keys.Matches(Shortcuts::EditorEditUp, mask, pressed);
@@ -979,20 +989,28 @@ void SampleEditorView::ProcessButtonMask(unsigned short mask, bool pressed) {
     const bool playSong =
         keys.Matches(Shortcuts::EditorPlaySong, mask, pressed);
     const bool zoom = keys.Matches(Shortcuts::EditorZoom, mask, pressed);
-    // Test the held chord on both event edges. Only an isolated short tap
-    // executes.
-    const bool tapHeld = keys.Matches(Shortcuts::EditorTap, mask, true);
-    const uint32_t now = SDL_GetTicks();
-    const bool onlyTapKeys = !keys.RemainingButtons(Shortcuts::EditorTap, mask);
-    const bool click = action_.UpdateChord(
-        tapHeld, onlyTapKeys, mask, pressed,
-        editing || clear || back || listen || playSong || zoom, now);
-    const bool doubleClick = action_.DoubleTap(
-        click,
-        onlyTapKeys &&
-            !(editing || clear || back || listen || playSong || zoom),
-        row_ <= BEAT_END || row_ == LOOP_START || row_ == LOOP_END ? row_ : -1,
-        now);
+    bool click = keys.Matches(Shortcuts::EditorTap, mask, pressed);
+    bool applyBoundary =
+        row_ <= BEAT_END
+            ? keys.Matches(Shortcuts::EditorAddSlice, mask, pressed)
+            : (row_ == LOOP_START || row_ == LOOP_END) &&
+                  keys.Matches(Shortcuts::EditorSetLoopBoundary, mask, pressed);
+    if (!keys.IsBound(Shortcuts::EditorAddSlice)) {
+        // Old files arm a click on press and wait for the final chord release.
+        const bool tapHeld = keys.Matches(Shortcuts::EditorTap, mask, true);
+        const bool onlyTapKeys =
+            !keys.RemainingButtons(Shortcuts::EditorTap, mask);
+        const bool other =
+            editing || clear || back || listen || playSong || zoom;
+        const uint32_t now = SDL_GetTicks();
+        click = action_.UpdateChord(tapHeld, onlyTapKeys, mask, pressed, other,
+                                    now);
+        applyBoundary = action_.DoubleTap(
+            click, onlyTapKeys && !other,
+            row_ <= BEAT_END || row_ == LOOP_START || row_ == LOOP_END ? row_
+                                                                       : -1,
+            now);
+    }
     if (!pressed && !click)
         return;
     isDirty_ = true;
@@ -1029,10 +1047,10 @@ void SampleEditorView::ProcessButtonMask(unsigned short mask, bool pressed) {
             waveform_.clear();
             return;
         }
-        if (editing || tapHeld || click) {
+        if (editing || applyBoundary || click) {
             int direction = up ? 1 : down ? -1 : 0;
             if (row_ <= BEAT_END) {
-                if (doubleClick)
+                if (applyBoundary)
                     addSliceMarker(row_ % 2 ? last_ : first_);
                 const bool musical = row_ >= BEAT_START;
                 const bool end = row_ % 2;
@@ -1080,13 +1098,14 @@ void SampleEditorView::ProcessButtonMask(unsigned short mask, bool pressed) {
             } else if (row_ == LOOP_START || row_ == LOOP_END) {
                 loopDigit_ =
                     std::max(0, std::min(7, loopDigit_ + left - right));
-                if (doubleClick || direction) {
+                if (applyBoundary || direction) {
                     Variable &value = *instrument().FindVariable(
                         row_ == LOOP_START ? SIP_LOOPSTART : SIP_END);
                     const long long target =
-                        doubleClick ? (row_ == LOOP_START ? first_ : last_)
-                                    : value.GetInt() +
-                                          direction * (1LL << (4 * loopDigit_));
+                        applyBoundary
+                            ? (row_ == LOOP_START ? first_ : last_)
+                            : value.GetInt() +
+                                  direction * (1LL << (4 * loopDigit_));
                     value.SetInt(std::max(
                         0LL, std::min<long long>(buffer_.GetSize(-1), target)));
                     updatePreviewLoop();

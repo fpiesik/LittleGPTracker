@@ -25,8 +25,8 @@ to 100 and Drive relative to 200.
 Instrument slot changes (B+Left/Right for one slot, B+Down/Up for sixteen),
 view changes (X+Left to Phrase, X+Down to Table) and playback (R or
 X+R from the beginning) use `instrument.*` bindings. Press A twice on
-Sample to import or on Table to allocate a table. The first press
-uses `begin_new`. The second uses the action for the focused row. The Edit
+Sample to import (`instrument.import_sample`) or on Table to allocate a
+table (`instrument.new_table`). Both use `event="double"`. The Edit
 Sample row opens the full-page editor with one press of `open_editor`. To clone an
 assigned sampler or MIDI table, focus Table, hold Y and press B (`begin_clone`), then
 release B and press A while still holding Y (`clone_table`). The instrument
@@ -44,9 +44,10 @@ Song cursor movement uses `song.down/up/left/right`. B+Down/Up moves the song
 offset by sixteen rows. Y+Down/Up jumps to the next/previous section of the
 current track. In a selection the four `song.selection_*` direction bindings
 move the selection endpoint. On X64, a movement binding must explicitly require
-L to work while L is held. The recording shortcut takes priority.
+L to work while L is held. Change `song.reserve_modifier` to reserve a
+different button. The recording shortcut takes priority.
 In Song, A (`song.insert`) recalls the last Chain on an empty step or remembers
-the selected Chain. Press A again (`song.next_unused`) to assign a free Chain.
+the selected Chain. Double-tap A (`song.next_unused`) to assign a free Chain.
 To clone the selected Chain, hold Y, tap B (`song.begin_clone`), then
 tap A (`song.clone`). Its Phrases are initially shared with the original.
 Keep Y held and tap A again (`song.deep_clone`) for independent Phrase copies.
@@ -69,7 +70,7 @@ for navigation while a selection is active.
 In Song, A+Left/Right changes the Chain number by one, and A+Down/Up by
 sixteen. When remapping these, set `song.edit_hold` to their shared modifier
 to reserve only the final Chain number. B+A cuts a cell and L+A inserts the
-clipboard. While selecting, B+Y extends the selection, B copies, and A+Y cuts.
+clipboard. While selecting, tap L to extend, B to cancel, B+L to copy or A+B to cut.
 Cuts leave empty cells; later Chains stay at their existing Song positions.
 Pasting inserts rows and clips the clipboard at the right and bottom edges of
 the song.
@@ -103,24 +104,99 @@ In Phrase, B+A cuts at the cursor. Cutting a note also takes its velocity and
 instrument. Cutting a command also takes its parameter. L+A pastes, wrapping
 from step 0F to 00 within the same Phrase. To select, tap L and then move
 the cursor. L extends the active selection across all columns, then across
-all steps. B copies, A+Y cuts, and B+X interpolates between the endpoints of
+all steps. B+L copies, A+B cuts, and B+X interpolates between the endpoints of
 a single note, velocity or parameter column.
 A (`phrase.insert`) recalls the last note, instrument or command on an empty
 cell, or remembers the value on an occupied cell. In the instrument column,
-press A again (`phrase.next_instrument`) to select a free sampler slot. In
-either TABL parameter column, the second press (`phrase.next_table`) assigns a
+double-tap A (`phrase.next_instrument`) to select a free sampler slot. On
+a TABL parameter, double-tapping A (`phrase.next_table`) assigns a
 free table. To clone, hold Y, tap B, release B and tap A while still holding Y.
 In the note, velocity and instrument columns this copies the row's instrument
 (`phrase.clone_instrument`). On a TABL parameter it copies the referenced
 table (`phrase.clone_table`). The current row then references the copy.
 
-The shared matcher handles the currently held buttons and the existing press
-or release event. Chain retains its existing sequence state machine with
-configurable transition bindings. The matcher does not synthesize button events,
-add a double-click interval, change autorepeat timing, or implement a separate
-sequence recognizer.
-Subsequent migrations need explicit action/state definitions and regression
-tests for those behaviors before exposing them in this file.
+## Button events
+
+Version 3 accepts an `event` on both `GROUP` and `BIND`. A view-specific
+`BIND` takes precedence over its group. A group can omit the event to keep
+the action default. Both `selection` and `selection_cancel` default to `short`.
+
+```xml
+<SHORTCUTS version="3">
+    <GROUP action="selection" keys="L" event="short" />
+    <GROUP action="selection_cancel" keys="B" event="short" />
+    <GROUP action="selection_copy" keys="B+L" event="press" />
+    <GROUP action="selection_move_down" keys="B+DOWN" event="press" />
+    <BIND action="groove.clear" keys="Y+A" event="long" />
+</SHORTCUTS>
+```
+
+| Event | When it fires |
+| --- | --- |
+| `press` | Immediately on button down, including direction repeats |
+| `release` | When the first button of the completed chord is released |
+| `short` | On release within `SHORT_PRESS_MS` (250 ms by default) |
+| `long` | Once after holding for `LONG_PRESS_MS` (500 ms by default) |
+| `double` | After two short taps |
+| `triple` | After three short taps |
+
+Set the three time limits in `config.xml` in milliseconds (1–2000).
+`MULTI_PRESS_MS` defaults to 250 and measures the gap from release to the
+next press. A short tap waits only when the same keys have a double or triple
+binding in the active context. A double waits for a possible third tap only
+when triple is configured. A long press consumes the tap. Holding beyond
+the short limit but releasing before the long limit produces neither event.
+
+Timed events and ordinary version 3 release bindings require the exact chord.
+Adding another button replaces the pending gesture. Releasing B+DOWN in either
+order therefore cannot cancel the selection. Repeats do not count as taps.
+Switching views or opening a dialog cancels pending gestures. An immediate
+press on the same keys still runs first. Check the startup log for overlaps.
+
+### Direct gestures and sequences
+
+In version 3 an explicit `BIND` can trigger creation or cloning directly.
+The focused field still determines whether the action applies. For example,
+to open the browser by holding B on Sample, replace the existing entry with
+
+```xml
+<BIND action="instrument.import_sample" keys="B" event="long" />
+```
+
+Use `after` to require a preparatory action. The shipped clone sequence uses
+
+```xml
+<GROUP action="begin_clone" keys="Y+B" />
+<GROUP action="clone" keys="Y+A" event="press" after="begin_clone" />
+<BIND action="song.deep_clone" keys="Y+A" event="press" after="clone" />
+```
+
+| Action | Supported `after` value |
+| --- | --- |
+| `song.next_unused`, `chain.next_unused`, `phrase.next_instrument`, `phrase.next_table` | `insert` |
+| `instrument.import_sample`, `instrument.new_table` | `begin_new` |
+| `clone` group, `song.clone`, `chain.clone`, `phrase.clone_instrument`, `phrase.clone_table`, `instrument.clone_table` | `begin_clone` |
+| `song.deep_clone` | `clone` |
+
+For a direct clone, specify the event and omit `after`. A keys-only clone
+group keeps the previous sequence. A direct deep clone first copies the
+Chain if needed, then copies the referenced Phrases. A double tap has a
+time limit. A sequence such as `after="insert"` waits for the next action
+without a double-tap deadline. The shipped `insert` actions still respond
+immediately on press.
+
+### Release matching
+
+All eleven Mute, Solo and message-box `*_release` actions accept the six
+events. The shipped bindings use `event="release" match="remaining"` to
+check which buttons are still held after another button is released.
+Omit `match` to recognize the release of the configured chord itself.
+For example, `mixer.mute_release` can instead use `keys="L" event="short"`
+to undo a temporary mute when L is tapped. The Mute/Solo state still applies.
+
+Versions 1 and 2 retain the previous sequences, editor timing and remaining-key
+release behavior. When upgrading an existing version 3 file, copy the new
+`after` and `match` attributes and the double-tap bindings from the shipped file.
 
 ## Editing a binding
 
@@ -138,23 +214,18 @@ This action changes only Groove's current step. Other views retain B+A.
 - `exclude` lists buttons that must **all** be absent. It defaults to empty
   when omitted. Keep the exclusions when changing a default binding unless
   you intentionally want it to operate with additional modifiers.
-- `event="press"` matches button-down events, including existing arrow repeats.
-- `event="release"` matches button-up events against the buttons **still held
-  after release**. It does not identify which button was released. For example,
-  `keys="Y" exclude="A"` matches releasing A while Y remains held, but also
-  releasing another button while those conditions hold. Use this only when
-  that behavior is intended; release-specific gestures need further migration.
+- `event` selects one of the button events above.
 
 Supported names are `A`, `B`, `Y`, `X`, `R`, `L`, `LEFT`, `RIGHT`, `UP`,
 and `DOWN`, with exact capitalization and no whitespace inside `keys` or
 `exclude`. These are logical pad buttons; physical keyboard/controller mappings
 remain in `config.xml` and `mapping.xml`.
-In `<SHORTCUTS version="2">`, L maps to `/event/l` (formerly SELECT) and R
+In versions 2 and 3, L maps to `/event/l` (formerly SELECT) and R
 to `/event/r` (formerly START). Y and X remain separate buttons. The parser
 also accepts SELECT and START. Version 1 keeps L and R as aliases for Y and X.
 When migrating a version 1 file, first replace standalone L and R tokens with
 Y and X in both `keys` and `exclude`, then replace SELECT and START with L
-and R and change the version to 2.
+and R and change the version to 2. To enable gestures, use version 3 and review release bindings.
 
 In Groove, all matching actions run in the established handler order, not XML order.
 Mixer, FX and Table selection mode have consuming actions and priorities as
@@ -184,14 +255,14 @@ file.
 | `begin_clone` | `Y+B` | Prepare a clone in Song, Chain, Phrase or Instrument. Hold Y, tap B and release B. |
 | `clone` | `Y+A` | Complete a pending clone in Chain, Song (including deep clone), Phrase (instrument or table) and Instrument (table). |
 | `selection` | `L` | Enter and extend the selection in Song, Chain, Phrase and Table. |
-| `selection_cancel` | Short `A` | End the selection in Song, Chain, Phrase and Table and place the cursor at its top-left cell. |
+| `selection_cancel` | Short `B` | End the selection in Song, Chain, Phrase and Table and place the cursor at its top-left cell. |
 | `selection_copy` | `B+L` | Copy the selection in Song, Chain, Phrase and Table. |
 | `selection_cut` | `A+B` | Cut the selection in Song, Chain, Phrase and Table. |
 | `selection_paste` | `L+A` | Paste the clipboard at the cursor in normal mode in Song, Chain, Phrase and Table. |
 | `selection_interpolate` | `B+X` | Interpolate the selection in Phrase and Table. |
 | `selection_play` | `R` | Loop the selection in Song, Chain and Phrase, or control playback in Mixer and Table selection mode. |
-| `selection_move_up`, `selection_move_down` | `A+UP`, `A+DOWN` | Move the selection through rows in Song, Chain, Phrase and Table. |
-| `selection_move_left`, `selection_move_right` | `A+LEFT`, `A+RIGHT` | Move the selection between Song tracks or corresponding effect columns in Phrase and Table. |
+| `selection_move_up`, `selection_move_down` | `B+UP`, `B+DOWN` | Move the selection through rows in Song, Chain, Phrase and Table. |
+| `selection_move_left`, `selection_move_right` | `B+LEFT`, `B+RIGHT` | Move the selection between Song tracks or corresponding effect columns in Phrase and Table. |
 
 Movement keeps the selected cells together. The selection skips occupied cells
 until its entire destination fits within the view. Left and Right move across
@@ -216,12 +287,12 @@ state in Song, Chain and Phrase. L must be pressed and released by itself within
 at any point during the tap cancels the gesture so L chords still work.
 Once the selection covers the full range, another tap clears it and returns
 the cursor to where the selection began.
-The `selection_cancel` shortcut treats A or L alone as a short tap with
+In versions 1 and 2, `selection_cancel` treats A or L alone as a short tap with
 the same timing. Other keys and chords use their press event.
 When using an older full configuration, remove the individual entries that
 should follow the group. Keep any entries that need a view-specific gesture.
 
-A group changes the required buttons and keeps each action's event type.
+A group changes the required buttons and can also specify the event in version 3.
 Buttons in the new chord are removed from the default exclusions. Exact
 bindings, such as copying in Song and Chain, still reject any extra buttons.
 Use a view-specific `BIND` to adjust exclusions further. Action priorities
@@ -290,11 +361,8 @@ uses the first matching direction in that order, and HPF prefers right to left.
 Coarse adjustments do not change HPF. `edit` alone preserves the old A-only
 behavior, including displaying the LPF value.
 
-Mixer press bindings must keep `event="press"`; its two release bindings must
-keep `event="release"`. A different event is rejected rather than silently
-ignored. Mute/Solo modes remain in the view's existing state machine. For the
-default gesture, release B/A while holding X to undo the temporary mute/solo;
-release X first to leave it latched. The release bindings are considered only
+With the shipped bindings, release B/A while holding X to undo the temporary
+mute or solo. Release X first to leave it latched. The release bindings are considered only
 while the corresponding mode is active. As before, releasing any other button
 while X is held can also trigger that mode's release action.
 
@@ -303,10 +371,10 @@ For example, use Y+B for Mute with Y as the release modifier:
 
 ```xml
 <BIND action="mixer.mute" keys="Y+B" exclude="" event="press" />
-<BIND action="mixer.mute_release" keys="Y" exclude="" event="release" />
+<BIND action="mixer.mute_release" keys="Y" event="release" match="remaining" />
 ```
 
-This changes only Mixer. Mute/Solo controls in other views are not migrated yet.
+The same attributes apply in Song, Chain and Phrase.
 
 ## FX actions
 
@@ -323,7 +391,7 @@ This changes only Mixer. Mute/Solo controls in other views are not migrated yet.
 | `down`, `up` | DOWN / UP | Select next/previous parameter, wrapping at the ends |
 | `right`, `left` | RIGHT / LEFT | Horizontal field navigation (same field in the current single-column layout) |
 
-FX bindings require `event="press"`. Releases do nothing, as before. The XML
+FX bindings default to `event="press"`. The XML
 exclusions retain the original modifier and playback priorities. The handler
 checks `mixer`, `play_from_start`, `reset`, and `play` in that order; the first
 match consumes the event. Value adjustments then consume the event before
@@ -345,8 +413,7 @@ parameter using Y+RIGHT:
 ## Table actions
 
 Both Table screens share these bindings: the screen reached from Phrase and
-the screen reached from Instrument. All require `event="press"`; releases are
-ignored, as before. Once the selector opens, its own bindings take over.
+the screen reached from Instrument. Most default to `event="press"`. Once the selector opens, its own bindings take over.
 
 | Action (`table.` prefix) | Default | Effect in normal mode |
 | --- | --- | --- |
@@ -400,7 +467,7 @@ Table. Use `selection_paste` to remap pasting in all four views, or
 
 Chain has normal, selection, pending-insert, and pending-clone states. Bindings
 are considered in the state that already owns the gesture; changing a key does
-not remove that state requirement. All bindings below use `event="press"`
+not remove that state requirement. The bindings below default to `event="press"`
 except the two explicit Mute/Solo release bindings.
 
 | Action (`chain.` prefix) | Default | Effect in normal mode |
@@ -447,15 +514,14 @@ mute/solo state transitions are preserved, including their interaction.
 
 | Action (`chain.` prefix) | Default | State-specific role |
 | --- | --- | --- |
-| `next_unused` | A alone | After `insert` on the phrase column, allocate the next unused phrase |
+| `next_unused` | Double A | Allocate the next unused phrase on the phrase column |
 | `clone` | A+Y | After `begin_clone`, clone the current phrase |
 | `edit_hold` | A held | Keep phrase-number editing pending until a later normal-mode press without this binding |
 | `mute_release` | X still held, release event | Undo temporary mute when Mute mode is active |
 | `solo_release` | X still held, release event | Undo temporary solo when Solo mode is active |
 
-The default next-unused gesture is A, release, A. There is no timing threshold:
-it uses the existing pending-insert state. A subsequent press that does not
-match `next_unused` proceeds through the normal state handling instead.
+The shipped `chain.next_unused` uses `event="double"`. To restore the
+untimed sequence, use `event="press" after="insert"`.
 
 For cloning, hold Y, press B, release B, then press A while Y remains held.
 Releases alone do not cancel the pending state. With separate gestures, a
@@ -470,8 +536,7 @@ removed before processing the remaining held buttons. This preserves the old
 behavior with extra directions and prevents the completed gesture from also
 inserting/pasting. The gesture is consumed even if no free phrase is available.
 
-Change `insert` and `next_unused` to the same exact new key for a remapped
-double press. The `selection` group updates `begin_clone_selection` and
+Change `next_unused` independently to allocate with a different gesture. The `selection` group updates `begin_clone_selection` and
 `selection_extend`. Adjust `chain.clone` separately if the clone gesture
 should use a different chord. Use `exclude` to avoid overlaps with other
 actions.
@@ -554,8 +619,9 @@ All entries use press events.
 
 Use `project.activate` (A) to open Midi Options from Project. The MIDI output
 and CLOCK OUT rows use UP/DOWN for selection and the `project.edit_*` bindings
-(A plus a direction). `record_options.back`
-(X+LEFT) or B returns to Project.
+(A plus a direction). `record_options.back` (X+LEFT) and
+`record_options.back_alt` (B) return to Project from MIDI Options,
+Record Options and Settings.
 
 CLOCK OUT is saved with the project. OFF disables synchronization messages,
 CLOCK sends MIDI clock pulses, CLOCK + TRANSPORT also sends Start/Stop, and
@@ -602,11 +668,12 @@ A+UP/DOWN changes by `10` hex (16 decimal). Mark numbers are also hexadecimal.
 On the `@BPM` field beside Sel Beat, Left/Right changes the song tempo by
 1 BPM and Up/Down by 10 BPM while holding A.
 
-The `tap` binding arms on press. Process, Undo, Save As, Overwrite and Exit
-execute on the final release of an isolated tap within `SHORT_PRESS_MS`.
-Additional buttons or an editing action cancel the tap. For a multi-button tap,
-hold the full chord briefly and then release all its buttons. Choose keys whose
-individual presses are free on that row. The opening press is consumed.
+The shipped `sample_editor.tap` uses a short A tap on Slice to, Process,
+Undo, Save As, Overwrite and Exit. On Sel Samp and Sel Beat, double A adds
+a slice marker (`sample_editor.add_slice`). On Loop Start and End, double A
+copies the corresponding selection boundary (`sample_editor.set_loop_boundary`).
+These bindings are independent. Double taps on boundary fields do not delay
+single taps on action fields.
 
 ## Validation and testing
 
@@ -620,7 +687,8 @@ Removing `shortcuts.xml` restores defaults on the next launch.
 Run `bash tests/run_shortcuts_test.sh` from the repository root. This builds the
 X64 application and tests the default and XML action masks against the original
 Groove branch logic for all 1,024 pad states and both event types. It also checks
-edited bindings, invalid configurations, atomic rejection, and release-mask
+timing boundaries, multi-tap priority, selection chords, invalid configurations,
+atomic rejection and release-mask
 semantics. The shared selection tests compare shipped and compiled bindings,
 check group overrides and exclusions, and exercise remapped Table and Phrase
 handlers. The Mixer test compares all 1,024 pad states and both event types

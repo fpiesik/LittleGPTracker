@@ -19,7 +19,7 @@ void SettingsView::DrawView() {
 
 void SettingsView::ProcessButtonMask(unsigned short mask, bool pressed) {
     const Shortcuts &keys = Shortcuts::Get();
-    if ((pressed && mask == EPBM_B) ||
+    if (keys.Matches(Shortcuts::RecordOptionsBackAlt, mask, pressed) ||
         keys.Matches(Shortcuts::RecordOptionsBack, mask, pressed)) {
         ViewType type = VT_PROJECT;
         ViewEvent event(VET_SWITCH_VIEW, &type);

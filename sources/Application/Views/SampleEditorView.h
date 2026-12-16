@@ -15,6 +15,7 @@ class SampleEditorView : public View {
     virtual void OnFocus();
     virtual void OnPlayerUpdate(PlayerEventType, unsigned int) {}
     virtual void AnimationUpdate();
+    bool AllowsGesture(Shortcuts::Action action);
     virtual void ProcessButtonMask(unsigned short mask, bool pressed);
 
   private:

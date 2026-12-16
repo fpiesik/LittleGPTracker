@@ -10,6 +10,7 @@
 
 class NewProjectDialog:public ModalView {
 public:
+  const char *ShortcutContext() const { return "new_project."; }
   NewProjectDialog(View &view, Path currentPath = "root:");
   virtual ~NewProjectDialog();
 

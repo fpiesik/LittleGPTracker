@@ -296,6 +296,23 @@ static unsigned short instrumentDirections(const Shortcuts &keys,
     return result;
 }
 
+bool InstrumentView::AllowsGesture(Shortcuts::Action action) {
+    const FourCC field =
+        GetFocus() ? static_cast<UIIntVarField *>(GetFocus())->GetVariableID()
+                   : 0;
+    switch (action) {
+    case Shortcuts::InstrumentImportSample:
+        return field == SIP_SAMPLE;
+    case Shortcuts::InstrumentCloneTable:
+    case Shortcuts::InstrumentNewTable:
+        return field == SIP_TABLE;
+    case Shortcuts::InstrumentOpenEditor:
+        return field == SIP_EDIT;
+    default:
+        return true;
+    }
+}
+
 void InstrumentView::ProcessButtonMask(unsigned short mask, bool pressed) {
 
     if (!pressed)
@@ -348,11 +365,19 @@ void InstrumentView::ProcessButtonMask(unsigned short mask, bool pressed) {
         return;
     }
 
-    if (viewMode_ == VM_NEW && GetFocus()) {
+    if (GetFocus()) {
         Variable &value =
             static_cast<UIIntVarField *>(GetFocus())->GetVariable();
         FourCC field = value.GetID();
-        if (field == SIP_SAMPLE &&
+        const Shortcuts::Action create = field == SIP_SAMPLE
+                                             ? Shortcuts::InstrumentImportSample
+                                             : Shortcuts::InstrumentNewTable;
+        if ((viewMode_ == VM_NEW && keys.WaitingFor(create, mask)) ||
+            (viewMode_ == VM_CLONE &&
+             keys.WaitingFor(Shortcuts::InstrumentCloneTable, mask)))
+            return;
+        const bool ready = viewMode_ == VM_NEW || !keys.RequiresPrefix(create);
+        if (ready && field == SIP_SAMPLE &&
             keys.Matches(Shortcuts::InstrumentImportSample, mask, pressed)) {
             mask =
                 keys.RemainingButtons(Shortcuts::InstrumentImportSample, mask);
@@ -364,7 +389,7 @@ void InstrumentView::ProcessButtonMask(unsigned short mask, bool pressed) {
             else
                 DoModal(new ImportSampleDialog(*this),
                         ImportSampleDialogCallback);
-        } else if (field == SIP_TABLE &&
+        } else if (ready && field == SIP_TABLE &&
                    keys.Matches(Shortcuts::InstrumentNewTable, mask, pressed)) {
             mask = keys.RemainingButtons(Shortcuts::InstrumentNewTable, mask);
             int next = TableHolder::GetInstance()->GetNext();
@@ -375,8 +400,9 @@ void InstrumentView::ProcessButtonMask(unsigned short mask, bool pressed) {
         }
     }
 
-    if (viewMode_ == VM_CLONE && getInstrumentType() != IT_PLAITS &&
-        GetFocus() &&
+    if ((viewMode_ == VM_CLONE ||
+         !keys.RequiresPrefix(Shortcuts::InstrumentCloneTable)) &&
+        getInstrumentType() != IT_PLAITS && GetFocus() &&
         static_cast<UIIntVarField *>(GetFocus())->GetVariableID() ==
             SIP_TABLE) {
         if (keys.Matches(Shortcuts::InstrumentCloneTable, mask, pressed)) {
@@ -389,8 +415,8 @@ void InstrumentView::ProcessButtonMask(unsigned short mask, bool pressed) {
                 value.SetInt(next);
                 isDirty_ = true;
             }
+            mask = keys.RemainingButtons(Shortcuts::InstrumentCloneTable, mask);
         }
-        mask = keys.RemainingButtons(Shortcuts::InstrumentCloneTable, mask);
     }
 
     if (viewMode_ == VM_SELECTION) {

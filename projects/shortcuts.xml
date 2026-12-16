@@ -3,16 +3,17 @@
      Logical buttons come from mapping.xml/config.xml.
      keys must all be held; exclude must all be absent.
      Matching actions follow each view's established priority; see documentation. -->
-<SHORTCUTS version="2">
+<SHORTCUTS version="3">
     <!-- Shared gestures. A view-specific BIND takes precedence. -->
     <GROUP action="play" keys="R" />
     <GROUP action="play_from_start" keys="X+R" />
     <GROUP action="stop" keys="X+R" />
     <GROUP action="play_song" keys="X+R" />
     <GROUP action="begin_clone" keys="Y+B" />
-    <GROUP action="clone" keys="Y+A" />
-    <GROUP action="selection" keys="L" />
-    <GROUP action="selection_cancel" keys="B" />
+    <GROUP action="clone" keys="Y+A" event="press" after="begin_clone" />
+    <BIND action="song.deep_clone" keys="Y+A" event="press" after="clone" />
+    <GROUP action="selection" keys="L" event="short" />
+    <GROUP action="selection_cancel" keys="B" event="short" />
     <GROUP action="selection_copy" keys="B+L" />
     <GROUP action="selection_cut" keys="A+B" />
     <GROUP action="selection_paste" keys="L+A" />
@@ -53,8 +54,8 @@
     <BIND action="mixer.left" keys="LEFT" exclude="A+B+X" event="press" />
     <BIND action="mixer.right" keys="RIGHT" exclude="A+B+X" event="press" />
     <BIND action="mixer.selection_play_from_start" keys="X+R" exclude="A+B" event="press" />
-    <BIND action="mixer.mute_release" keys="X" exclude="" event="release" />
-    <BIND action="mixer.solo_release" keys="X" exclude="" event="release" />
+    <BIND action="mixer.mute_release" keys="X" exclude="" event="release" match="remaining" />
+    <BIND action="mixer.solo_release" keys="X" exclude="" event="release" match="remaining" />
     <!-- FX view (Clouds reverb). -->
     <BIND action="fx.mixer" keys="X+UP" exclude="" event="press" />
     <BIND action="fx.reset" keys="B+A" exclude="X" event="press" />
@@ -126,10 +127,10 @@
     <BIND action="chain.selection_up" keys="UP" exclude="A+B+X" event="press" />
     <BIND action="chain.selection_left" keys="LEFT" exclude="A+B+X" event="press" />
     <BIND action="chain.selection_right" keys="RIGHT" exclude="A+B+X" event="press" />
-    <BIND action="chain.next_unused" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="press" />
+    <BIND action="chain.next_unused" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="double" />
     <BIND action="chain.edit_hold" keys="A" exclude="" event="press" />
-    <BIND action="chain.mute_release" keys="X" exclude="" event="release" />
-    <BIND action="chain.solo_release" keys="X" exclude="" event="release" />
+    <BIND action="chain.mute_release" keys="X" exclude="" event="release" match="remaining" />
+    <BIND action="chain.solo_release" keys="X" exclude="" event="release" match="remaining" />
     <!-- Command selector shared by Phrase and Table. First matching action wins. -->
     <BIND action="command_selector.up" keys="UP" event="press" />
     <BIND action="command_selector.down" keys="DOWN" event="press" />
@@ -165,11 +166,11 @@
     <BIND action="new_project.right" keys="RIGHT" exclude="LEFT+DOWN+UP+Y+B+A+X+R+L" event="press" />
     <!-- Confirmation dialogs also respond to keys still held after release. -->
     <BIND action="message_box.confirm" keys="A" event="press" />
-    <BIND action="message_box.confirm_release" keys="A" event="release" />
+    <BIND action="message_box.confirm_release" keys="A" event="release" match="remaining" />
     <BIND action="message_box.left" keys="LEFT" event="press" />
     <BIND action="message_box.right" keys="RIGHT" event="press" />
-    <BIND action="message_box.left_release" keys="LEFT" event="release" />
-    <BIND action="message_box.right_release" keys="RIGHT" event="release" />
+    <BIND action="message_box.left_release" keys="LEFT" event="release" match="remaining" />
+    <BIND action="message_box.right_release" keys="RIGHT" event="release" match="remaining" />
     <!-- Sample import browser -->
     <BIND action="sample_browser.page_up" keys="B+UP" exclude="" event="press" />
     <BIND action="sample_browser.page_down" keys="B+DOWN" exclude="" event="press" />
@@ -192,9 +193,12 @@
     <BIND action="record_options.left" keys="A+LEFT" exclude="DOWN+RIGHT+UP+Y+B+X+R+L" event="press" />
     <BIND action="record_options.right" keys="A+RIGHT" exclude="LEFT+DOWN+UP+Y+B+X+R+L" event="press" />
     <BIND action="record_options.back" keys="X+LEFT" exclude="DOWN+RIGHT+UP+Y+B+A+R+L" event="press" />
-    
-    <!-- Sample editor: tap arms on press and executes on a short, clean release. -->
-    <BIND action="sample_editor.tap" keys="A" exclude="" event="press" />
+    <BIND action="record_options.back_alt" keys="B" exclude="LEFT+DOWN+RIGHT+UP+Y+A+X+R+L" event="press" />
+
+    <!-- Sample editor actions depend on the focused field. -->
+    <BIND action="sample_editor.add_slice" keys="A" event="double" />
+    <BIND action="sample_editor.set_loop_boundary" keys="A" event="double" />
+    <BIND action="sample_editor.tap" keys="A" exclude="" event="short" />
     <BIND action="sample_editor.back" keys="X+LEFT" exclude="DOWN+RIGHT+UP+Y+B+A+R+L" event="press" />
     <BIND action="sample_editor.clear" keys="B+A" exclude="LEFT+DOWN+RIGHT+UP+Y+X+R+L" event="press" />
     <BIND action="sample_editor.preview" keys="R" exclude="LEFT+DOWN+RIGHT+UP+Y+B+A+X+L" event="press" />
@@ -230,9 +234,8 @@
     <BIND action="instrument.table" keys="X+DOWN" exclude="B" event="press" />
     <!-- Instrument field actions. On the sampler Table row: Y+B, keep Y held, then A to clone. -->
     <BIND action="instrument.open_editor" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="press" />
-    <BIND action="instrument.begin_new" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="press" />
-    <BIND action="instrument.import_sample" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="press" />
-    <BIND action="instrument.new_table" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="press" />
+    <BIND action="instrument.import_sample" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="double" />
+    <BIND action="instrument.new_table" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="double" />
     <!-- Engine selector: hold engine_modifier and use the navigation bindings. -->
     <BIND action="instrument.down" keys="DOWN" exclude="A+B+Y+X+R+L" event="press" />
     <BIND action="instrument.up" keys="UP" exclude="A+B+Y+X+R+L" event="press" />
@@ -260,7 +263,7 @@
     <BIND action="song.selection_right" keys="RIGHT" exclude="A+B+X" event="press" />
     <!-- Song: A then A allocates a Chain. -->
     <BIND action="song.insert" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="press" />
-    <BIND action="song.next_unused" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="press" />
+    <BIND action="song.next_unused" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="double" />
     <!-- Song channel controls. Release bindings match the buttons still held. -->
     <BIND action="song.mute" keys="B+X" exclude="" event="press" />
     <BIND action="song.solo" keys="A+X" exclude="B" event="press" />
@@ -268,8 +271,8 @@
     <BIND action="song.selection_mute" keys="B+X" exclude="" event="press" />
     <BIND action="song.selection_solo" keys="A+X" exclude="B" event="press" />
     <BIND action="song.selection_unmute_all" keys="X+Y" exclude="A+B" event="press" />
-    <BIND action="song.mute_release" keys="X" exclude="" event="release" />
-    <BIND action="song.solo_release" keys="X" exclude="" event="release" />
+    <BIND action="song.mute_release" keys="X" exclude="" event="release" match="remaining" />
+    <BIND action="song.solo_release" keys="X" exclude="" event="release" match="remaining" />
     <!-- Song and Live playback. The selection bindings address the selected channels. -->
     <BIND action="song.toggle_mode_left" keys="B+LEFT" exclude="" event="press" />
     <BIND action="song.toggle_mode_right" keys="B+RIGHT" exclude="" event="press" />
@@ -291,6 +294,8 @@
     <BIND action="song.decrease_fine" keys="A+LEFT" exclude="B" event="press" />
     <BIND action="song.increase_fine" keys="A+RIGHT" exclude="B" event="press" />
     <BIND action="song.edit_hold" keys="A" exclude="" event="press" />
+    <!-- On X64 ignore unbound combinations with this modifier. -->
+    <BIND action="song.reserve_modifier" keys="L" event="press" />
     <!-- Record-->
     <BIND action="song.record" keys="R+B" exclude="LEFT+DOWN+RIGHT+UP+Y+A+X+L" event="press" />
     <!-- Record controls -->
@@ -327,8 +332,8 @@
     <BIND action="phrase.unmute_all" keys="X+Y" exclude="A+B" event="press" />
     <BIND action="phrase.selection_solo" keys="X+A" exclude="B" event="press" />
     <BIND action="phrase.selection_unmute_all" keys="X+Y" exclude="A+B" event="press" />
-    <BIND action="phrase.mute_release" keys="X" exclude="" event="release" />
-    <BIND action="phrase.solo_release" keys="X" exclude="" event="release" />
+    <BIND action="phrase.mute_release" keys="X" exclude="" event="release" match="remaining" />
+    <BIND action="phrase.solo_release" keys="X" exclude="" event="release" match="remaining" />
     <!-- Phrase value editing, command picker and note/instrument audition. -->
     <BIND action="phrase.edit_down" keys="A+DOWN" exclude="B" event="press" />
     <BIND action="phrase.edit_up" keys="A+UP" exclude="B" event="press" />
@@ -346,6 +351,6 @@
     <BIND action="phrase.cut" keys="B+A" exclude="" event="press" />
     <!-- Phrase: insert twice for a free slot. -->
     <BIND action="phrase.insert" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="press" />
-    <BIND action="phrase.next_instrument" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="press" />
-    <BIND action="phrase.next_table" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="press" />
+    <BIND action="phrase.next_instrument" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="double" />
+    <BIND action="phrase.next_table" keys="A" exclude="LEFT+DOWN+RIGHT+UP+Y+B+X+R+L" event="double" />
 </SHORTCUTS>

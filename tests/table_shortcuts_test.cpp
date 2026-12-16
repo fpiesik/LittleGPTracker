@@ -600,6 +600,44 @@ int main(int argc, char **argv) {
         data.song_->RestoreContent(&saved);
         assert(phrase.cmd3_[0] == I_CMD_NONE && phrase.param3_[0] == 0);
     }
+    {
+        TestTable view(window, &data);
+        assert(Load(configured,
+                    "<SHORTCUTS version='3'>"
+                    "<GROUP action='selection' keys='L' event='short'/>"
+                    "<GROUP action='selection_cancel' keys='B' event='short'/>"
+                    "<GROUP action='selection_copy' keys='B+L'/>"
+                    "<GROUP action='selection_move_down' keys='B+DOWN'/>"
+                    "</SHORTCUTS>"));
+        ButtonGesture g;
+        g.Down(EPBM_SELECT,
+               configured.Events(view.ShortcutContext(), false, EPBM_SELECT),
+               0);
+        view.ProcessButtonMask(g.Up(50), true);
+        assert(view.Selecting());
+        const unsigned events =
+            configured.Events(view.ShortcutContext(), true, EPBM_B);
+        for (int i = 0; i < 2; ++i) {
+            g.Down(EPBM_B, events, 100);
+            view.ProcessButtonMask(EPBM_B, true);
+            assert(view.Selecting());
+            g.Down(EPBM_B | EPBM_DOWN,
+                   configured.Events(view.ShortcutContext(), true,
+                                     EPBM_B | EPBM_DOWN),
+                   130);
+            view.ProcessButtonMask(EPBM_B | EPBM_DOWN, true);
+            view.ProcessButtonMask(i ? EPBM_B : EPBM_DOWN, false);
+            assert(!g.Up(150));
+            view.ProcessButtonMask(0, false);
+            assert(!g.Up(180) && view.Selecting());
+        }
+        g.Down(EPBM_B, events, 300);
+        assert(!g.Up(551));
+        g.Down(EPBM_B, events, 600);
+        view.ProcessButtonMask(g.Up(650), true);
+        assert(!view.Selecting());
+        configured = Shortcuts();
+    }
     CheckSelectionMoves(window, data);
     Table &table = TableHolder::GetInstance()->GetTable(0);
     table.Reset();
@@ -871,6 +909,17 @@ int main(int argc, char **argv) {
     changed.ProcessButtonMask(EPBM_RIGHT, true);
     changed.ProcessButtonMask(EPBM_SELECT, true);
     assert(changed.IsFinished() && changed.GetReturnCode() == MBL_YES);
+    assert(Load(
+        configured,
+        "<SHORTCUTS version='3'>"
+        "<BIND action='message_box.confirm_release' keys='X' event='long'/>"
+        "</SHORTCUTS>"));
+    MessageBox timed(parent, "Delete?", MBBF_YES | MBBF_NO);
+    timed.ProcessButtonMask(EPBM_R, true);
+    assert(!timed.IsFinished());
+    timed.ProcessButtonMask(ButtonGesture::Encode(EPBM_R, ButtonGesture::Long),
+                            true);
+    assert(timed.IsFinished());
     Path library(argv[2]);
     TestSampleBrowser browser(parent, library);
     browser.ProcessButtonMask(EPBM_DOWN, true);         // sub
