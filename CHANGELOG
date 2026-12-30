@@ -1,4 +1,5 @@
 Unreleased
+    Keep the SDL audio input open when switching between mono and stereo takes.
     Configure creation, cloning, editor gestures, temporary mute and solo,
     dialog releases and alternate Back in shortcuts.xml. Double taps now
     use MULTI_PRESS_MS for the gap between taps in version 3.

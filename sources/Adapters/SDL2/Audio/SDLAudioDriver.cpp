@@ -29,9 +29,21 @@ unsigned inputPeak = 0;
 void captureCallback(void *, Uint8 *stream, int length) {
     if (!capturing || length <= 0)
         return;
+    // SDL supplies stereo. Compact mono takes in place before metering and
+    // trimming so both use the same frames as the WAV file.
+    Uint16 *samples = reinterpret_cast<Uint16 *>(stream);
+    if (captureChannels == 1) {
+        int frames = length / 4;
+        for (int i = 0; i < frames; ++i) {
+            int left = Sint16(SDL_SwapLE16(samples[2 * i]));
+            int right = Sint16(SDL_SwapLE16(samples[2 * i + 1]));
+            samples[i] = SDL_SwapLE16(Uint16((left + right) / 2));
+        }
+        length = frames * 2;
+    }
     unsigned peaks[2] = {0, 0};
     for (int i = 0; i < length / 2; ++i) {
-        int value = Sint16(SDL_SwapLE16(reinterpret_cast<Uint16 *>(stream)[i]));
+        int value = Sint16(SDL_SwapLE16(samples[i]));
         unsigned magnitude = value < 0 ? -value : value;
         int channel = i % captureChannels;
         peaks[channel] = SDL_max(peaks[channel], magnitude);
@@ -85,7 +97,7 @@ bool SDLAudioDriver::CapturePeak(unsigned int &peak) {
 }
 
 SDL_AudioDeviceID SDLAudioDriver::OpenCapture() {
-    if (captureDevice && captureChannels == RecordChannels &&
+    if (captureDevice &&
         SDL_GetAudioDeviceStatus(captureDevice) != SDL_AUDIO_STOPPED)
         return captureDevice;
     CloseCapture();
@@ -95,8 +107,8 @@ SDL_AudioDeviceID SDLAudioDriver::OpenCapture() {
     SDL_AudioSpec wanted = {}, obtained = {};
     wanted.freq = 44100;
     wanted.format = AUDIO_S16LSB;
-    captureChannels = RecordChannels == 2 ? 2 : 1;
-    wanted.channels = captureChannels;
+    // Keep the same input and patchbay connections across channel changes.
+    wanted.channels = 2;
     wanted.samples = 1024;
     wanted.callback = captureCallback;
     SDL_SetHint("SDL_AUDIO_DEVICE_APP_NAME", "LittleGPTracker");
@@ -132,6 +144,7 @@ void SDLAudioDriver::BeginRecording(int tempo, double latencyMs,
     inputPeak = 0;
     captureRead = captureSize = 0;
     captureOverflow = false;
+    captureChannels = RecordChannels == 2 ? 2 : 1;
     captureWaiting = capturing = true;
     captureTarget = 0;
     driver->countTempo_ = tempo > 0 ? tempo : 120;

@@ -638,7 +638,9 @@ connections made in qpwgraph remain available. Incoming audio is discarded
 outside recording; it is neither saved nor monitored. Capture uses a bounded
 four-second buffer and reports an error on overflow instead of silently losing
 audio. If the input was unavailable at startup, starting a take retries opening it.
-Capture is mono, 44.1 kHz, 16-bit PCM; a take is limited to ten minutes.
+The SDL input stays open in stereo when you change **Channels**. Mono takes
+average the left and right channels. Stereo takes keep them separate.
+Both formats use 44.1 kHz, 16-bit PCM and allow up to ten minutes per take.
 Use headphones to avoid recording the playback through a microphone.
 
 **Start** stops capture and playback and opens **Save Record?**. Choose with

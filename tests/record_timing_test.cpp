@@ -11,7 +11,11 @@ static Uint64 testCounter;
 extern "C" Uint64 __wrap_SDL_GetPerformanceCounter() { return testCounter; }
 extern "C" Uint64 __wrap_SDL_GetPerformanceFrequency() { return 1000000000; }
 extern "C" void __wrap_SDL_PauseAudio(int) {}
-extern "C" void __wrap_SDL_PauseAudioDevice(SDL_AudioDeviceID, int) {}
+static int captureStarts;
+extern "C" void __wrap_SDL_PauseAudioDevice(SDL_AudioDeviceID, int pause) {
+    if (!pause)
+        ++captureStarts;
+}
 
 class TestSemaphore : public SysSemaphore {
   public:
@@ -123,6 +127,33 @@ static void run(int rate, int tempo, int callbackFrames, double latencyMs,
     assert(click[0] == (metronome == SDLAudioDriver::METRONOME_PLAY_AND_REC
                             ? -30 * volume
                             : 0));
+    // Switching take formats must leave the running SDL input connected.
+    const int initialStarts = captureStarts;
+    driver.RecordChannels = 2;
+    assert(driver.OpenCapture());
+    assert(captureStarts == initialStarts);
+    driver.BeginRecording(tempo, 0, startSong);
+    captureWaiting = false;
+    captureSkip = 1;
+    Uint16 stereo[] = {SDL_SwapLE16(100), SDL_SwapLE16(200), SDL_SwapLE16(300),
+                       SDL_SwapLE16(400)};
+    captureCallback(0, reinterpret_cast<Uint8 *>(stereo), sizeof(stereo));
+    assert(captureSize == 4);
+    assert(memcmp(captureBuffer, stereo + 2, 4) == 0);
+    assert(inputPeak == ((300u << 16) | 400u));
+    driver.StopCapture();
+    driver.RecordChannels = 1;
+    assert(driver.OpenCapture());
+    assert(captureStarts == initialStarts);
+    driver.BeginRecording(tempo, 0, startSong);
+    captureWaiting = false;
+    captureCallback(0, reinterpret_cast<Uint8 *>(stereo), sizeof(stereo));
+    assert(captureSize == 4);
+    Uint16 mono[] = {SDL_SwapLE16(150), SDL_SwapLE16(350)};
+    assert(memcmp(captureBuffer, mono, sizeof(mono)) == 0);
+    assert(inputPeak == ((350u << 16) | 350u));
+    driver.StopCapture();
+
     driver.BeginRecording(tempo, latencyMs, startSong);
     click[0] = click[1] = -30000;
     driver.MixMetronome(click, 1, tempo, true, true);
@@ -173,11 +204,12 @@ static void run(int rate, int tempo, int callbackFrames, double latencyMs,
     testCounter = 3000000; // 3 ms input/output callback phase difference.
     const int skipped = int(ceil((captureTarget - 0.003) * 44100));
     int inputFrame = 0;
-    std::vector<short> inputBlock(1024);
+    std::vector<short> inputBlock(2048);
     while (inputFrame < skipped + 3000) {
         for (int i = 0; i < 1024; ++i)
-            inputBlock[i] = (inputFrame + i) % 30000;
-        captureCallback(0, reinterpret_cast<Uint8 *>(&inputBlock[0]), 2048);
+            inputBlock[2 * i] = inputBlock[2 * i + 1] =
+                (inputFrame + i) % 30000;
+        captureCallback(0, reinterpret_cast<Uint8 *>(&inputBlock[0]), 4096);
         inputFrame += 1024;
     }
     std::vector<short> recorded(inputFrame - skipped);
@@ -187,7 +219,7 @@ static void run(int rate, int tempo, int callbackFrames, double latencyMs,
         assert(recorded[i] == (skipped + int(i)) % 30000);
 
     // Cancelling an armed start must prevent playback, including on a retry.
-    std::vector<Uint8> oversized(captureCapacity + 2);
+    std::vector<Uint8> oversized(2 * captureCapacity + 4);
     captureCallback(0, &oversized[0], oversized.size());
     assert(driver.ReadCapture(&oversized[0], 2) == -1);
     driver.StopCapture();
@@ -215,6 +247,7 @@ static void run(int rate, int tempo, int callbackFrames, double latencyMs,
     assert(driver.RecordingBeat() == -2 && starts == (countIn == 0 ? 1 : 0));
     driver.StopCapture();
     assert(driver.ReadCapture(&oversized[0], 2) == -1);
+
     driver.RemoveObserver(song);
     driver.Stop();
     driver.CloseCapture();
@@ -222,19 +255,6 @@ static void run(int rate, int tempo, int callbackFrames, double latencyMs,
 }
 
 int main() {
-    captureChannels = 2;
-    capturing = true;
-    captureWaiting = false;
-    captureSkip = 1;
-    Uint16 stereo[] = {SDL_SwapLE16(100), SDL_SwapLE16(200), SDL_SwapLE16(300),
-                       SDL_SwapLE16(400)};
-    captureCallback(0, reinterpret_cast<Uint8 *>(stereo), sizeof(stereo));
-    assert(captureSize == 4);
-    assert(memcmp(captureBuffer, stereo + 2, 4) == 0);
-    assert(inputPeak == ((300u << 16) | 400u));
-    captureChannels = 1;
-    capturing = false;
-    captureRead = captureSize = inputPeak = 0;
     SDL_setenv("SDL_AUDIODRIVER", "dummy", 1);
     assert(SDL_Init(SDL_INIT_AUDIO | SDL_INIT_TIMER) == 0);
     System::Install(new LINUXSystem()); // Also used by global destructors.
